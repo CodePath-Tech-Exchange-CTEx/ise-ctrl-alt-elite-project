@@ -1,4 +1,5 @@
 # TODO: Replace with your team name
+[Notes Doc](https://docs.google.com/document/d/1DB11uvAMAFUG4lHNyKxRK8OjCXSnrY9Rlbu8mNDoAWc/edit?tab=t.0#heading=h.m7dc5cv9p0r0)
 
 ## Our Team
 
