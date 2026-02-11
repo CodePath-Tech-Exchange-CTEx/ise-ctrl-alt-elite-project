@@ -1,8 +1,8 @@
-# TODO: Replace with your team name
+# TODO: Ctrl + Alt + Elite 
 
 ## Our Team
 
-TODO: Replace with your team members
+Kimberly Mathieu, Julius Quarshie, Monika Basnet, Christian Stokes, Malik Cole 
 
 # Setup
 
