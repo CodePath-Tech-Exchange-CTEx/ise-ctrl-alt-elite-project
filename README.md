@@ -4,6 +4,9 @@
 
 TODO: Replace with your team members
 
+## Our Team Agreement
+[Team Agreement](https://docs.google.com/document/d/1WYSLPjLKj0A7bg8d6FdhbelAkcm3IzNcD-D_RSmLk6I/edit?tab=t.0)
+
 # Setup
 
 One person needs to follow SETUP.md to complete setup. Ignore this if it is already done for you!
