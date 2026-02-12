@@ -1,9 +1,9 @@
 ### VARIABLES TO CHANGE - START
-PROJECT_ID=
-PROJECT_NUMBER=
-SERVICE_NAME=
-GITHUB_ORG=
-GITHUB_REPO=
+PROJECT_ID=kimberly-mathieu-hu
+PROJECT_NUMBER=350838699512
+SERVICE_NAME=ctrl-alt-elite-app
+GITHUB_ORG=CodePath-Tech-Exchange-CTEx
+GITHUB_REPO=ise-ctrl-alt-elite-project
 ### VARIABLES TO CHANGE - END
 
 # ----------- Set Up GCP Project ----------- #
