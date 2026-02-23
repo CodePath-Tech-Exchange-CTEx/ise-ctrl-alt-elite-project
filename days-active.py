@@ -193,7 +193,7 @@ def render_clickable_calendar(
 
 # ---------- UI ----------
 st.set_page_config(page_title="Days Active", layout="centered")
-st.title("🏋️ Days Active")
+st.title("Days Active")
 
 # Session state: store active days
 if "active_dates" not in st.session_state:
