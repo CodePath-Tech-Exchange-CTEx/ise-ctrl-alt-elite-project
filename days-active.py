@@ -286,5 +286,5 @@ with c3:
         st.session_state.active_dates = set()
         st.rerun()
 
-with st.expander("Active dates (debug)"):
-    st.write(sorted(active_dates))
+#with st.expander("Active dates (debug)"):
+#    st.write(sorted(active_dates))
