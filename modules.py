@@ -17,7 +17,7 @@ def display_my_custom_component(value):
 
     value: the name you'd like to be called by within the app
     """
-    # Define any templated data from your HTML file. The contents of
+    # Define any templated data g your HTML file. The contents of
     # 'value' will be inserted to the templated HTML file wherever '{{NAME}}'
     # occurs. You can add as many variables as you want.
     data = {
