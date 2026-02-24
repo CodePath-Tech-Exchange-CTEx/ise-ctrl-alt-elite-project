@@ -1,6 +1,6 @@
 ### VARIABLES TO CHANGE - START
-PROJECT_ID=
-SERVICE_NAME=
+PROJECT_ID=kimberly-mathieu-hu
+SERVICE_NAME=ctrl-alt-elite-app
 ### VARIABLES TO CHANGE - END
 
 # ----------- Manual Deployment ------------ #

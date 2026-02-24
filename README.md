@@ -1,8 +1,13 @@
-# TODO: Ctrl + Alt + Elite 
+# Ctrl + Alt + Elite 
+
+[Notes Doc](https://docs.google.com/document/d/1DB11uvAMAFUG4lHNyKxRK8OjCXSnrY9Rlbu8mNDoAWc/edit?tab=t.0#heading=h.m7dc5cv9p0r0)
 
 ## Our Team
 
 Kimberly Mathieu, Julius Quarshie, Monika Basnet, Christian Stokes, Malik Cole 
+
+## Our Team Agreement
+[Team Agreement](https://docs.google.com/document/d/1WYSLPjLKj0A7bg8d6FdhbelAkcm3IzNcD-D_RSmLk6I/edit?tab=t.0)
 
 # Setup
 
