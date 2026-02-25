@@ -2,16 +2,13 @@ import streamlit as st
 import time
 
 # ============================================================
-# PAGE CONFIG
-# ============================================================
-st.set_page_config(page_title="Log Workout", layout="centered")
-
-# ============================================================
 # THEME / STYLING
 # Edit the CSS variables here to restyle the entire page
 # ============================================================
 st.markdown("""
 <style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;600;700&display=swap');
+
   :root {
     --page-bg:           #ffffff;
     --text-primary:      #111111;
@@ -24,8 +21,6 @@ st.markdown("""
     --tag-text:          #ffffff;
     --font-mono:         'DM Mono', monospace;
   }
-
-  @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;600;700&display=swap');
 
   html, body, [class*="css"] {
     font-family: 'DM Sans', sans-serif;
@@ -44,7 +39,6 @@ st.markdown("""
     margin-bottom: 8px;
   }
 
-  /* Timer circle */
   .timer-wrapper {
     display: flex;
     flex-direction: column;
@@ -81,7 +75,6 @@ st.markdown("""
     margin-top: 6px;
   }
 
-  /* Exercise cards */
   .ex-card {
     background: #f2f2f2;
     border: 1.5px solid #e0e0e0;
@@ -124,14 +117,12 @@ st.markdown("""
     margin-bottom: 6px;
   }
 
-  /* Hide Streamlit default header padding */
   .block-container { padding-top: 2rem; }
 </style>
 """, unsafe_allow_html=True)
 
 # ============================================================
 # DEFAULT WORKOUT DATA
-# Each exercise: name, sets, reps, weight, rest_seconds
 # ============================================================
 DEFAULT_EXERCISES = [
     {"name": "Bicep Curls",  "sets": 3, "reps": 12, "weight": "30 lbs", "rest_seconds": 60},
@@ -139,53 +130,58 @@ DEFAULT_EXERCISES = [
 ]
 
 # ============================================================
-# SESSION STATE INIT
+# SESSION STATE — all keys prefixed with lw_ to avoid
+# conflicts with teammates' code
 # ============================================================
-if "exercises" not in st.session_state:
-    st.session_state.exercises = DEFAULT_EXERCISES.copy()
+if "lw_exercises" not in st.session_state:
+    st.session_state.lw_exercises = DEFAULT_EXERCISES.copy()
 
-if "current_index" not in st.session_state:
-    st.session_state.current_index = 0
+if "lw_current_index" not in st.session_state:
+    st.session_state.lw_current_index = 0
 
-if "custom_rest" not in st.session_state:
-    st.session_state.custom_rest = None   # None = use workout's rest_seconds
+if "lw_custom_rest" not in st.session_state:
+    st.session_state.lw_custom_rest = None
 
-if "timer_start" not in st.session_state:
-    st.session_state.timer_start = time.time()
+if "lw_timer_start" not in st.session_state:
+    st.session_state.lw_timer_start = time.time()
 
-if "timer_duration" not in st.session_state:
-    ex = st.session_state.exercises[0]
-    st.session_state.timer_duration = ex.get("rest_seconds", 60)
+if "lw_timer_duration" not in st.session_state:
+    st.session_state.lw_timer_duration = DEFAULT_EXERCISES[0].get("rest_seconds", 60)
 
-if "active_page" not in st.session_state:
-    st.session_state.active_page = "log"   # "log" | "manage"
+if "lw_timer_running" not in st.session_state:
+    st.session_state.lw_timer_running = False
+
+if "lw_timer_remaining" not in st.session_state:
+    st.session_state.lw_timer_remaining = None
 
 # ============================================================
 # HELPERS
 # ============================================================
 def get_rest_seconds():
     """Return rest duration: custom > workout-defined > default."""
-    if st.session_state.custom_rest is not None:
-        return st.session_state.custom_rest
-    ex = st.session_state.exercises[st.session_state.current_index]
+    if st.session_state.lw_custom_rest is not None:
+        return st.session_state.lw_custom_rest
+    ex = st.session_state.lw_exercises[st.session_state.lw_current_index]
     return ex.get("rest_seconds", 60)
 
 def reset_timer():
-    st.session_state.timer_start    = time.time()
-    st.session_state.timer_duration = get_rest_seconds()
+    st.session_state.lw_timer_start     = time.time()
+    st.session_state.lw_timer_duration  = get_rest_seconds()
+    st.session_state.lw_timer_running   = False
+    st.session_state.lw_timer_remaining = None
 
 def format_time(seconds):
     seconds = max(0, int(seconds))
     return f"{seconds // 60}:{str(seconds % 60).zfill(2)}"
 
 def rest_source_label():
-    if st.session_state.custom_rest is not None:
+    if st.session_state.lw_custom_rest is not None:
         return "custom rest"
-    ex = st.session_state.exercises[st.session_state.current_index]
+    ex = st.session_state.lw_exercises[st.session_state.lw_current_index]
     return "workout rest" if "rest_seconds" in ex else "default rest"
 
 # ============================================================
-# NAV TABS
+# TABS
 # ============================================================
 tab_log, tab_manage = st.tabs(["🏋️ Log Workout", "📋 Manage Exercises"])
 
@@ -195,15 +191,21 @@ tab_log, tab_manage = st.tabs(["🏋️ Log Workout", "📋 Manage Exercises"])
 with tab_log:
     st.markdown('<p class="page-title">Log Workout</p>', unsafe_allow_html=True)
 
-    exercises    = st.session_state.exercises
-    curr_idx     = st.session_state.current_index
-    current_ex   = exercises[curr_idx] if exercises else None
-    next_ex      = exercises[curr_idx + 1] if curr_idx + 1 < len(exercises) else None
+    exercises  = st.session_state.lw_exercises
+    curr_idx   = st.session_state.lw_current_index
+    current_ex = exercises[curr_idx] if exercises else None
+    next_ex    = exercises[curr_idx + 1] if curr_idx + 1 < len(exercises) else None
 
-    # ── Timer ──
-    elapsed      = time.time() - st.session_state.timer_start
-    remaining    = max(0, st.session_state.timer_duration - elapsed)
-    timer_label  = "REST" if remaining > 0 else "GO!"
+    # Timer
+    if st.session_state.lw_timer_running:
+        elapsed   = time.time() - st.session_state.lw_timer_start
+        remaining = max(0, st.session_state.lw_timer_duration - elapsed)
+    elif st.session_state.lw_timer_remaining is not None:
+        remaining = st.session_state.lw_timer_remaining
+    else:
+        remaining = st.session_state.lw_timer_duration
+
+    timer_label = "REST" if remaining > 0 else "GO!"
 
     st.markdown(f"""
     <div class="timer-wrapper">
@@ -214,62 +216,71 @@ with tab_log:
     </div>
     """, unsafe_allow_html=True)
 
-    # Auto-refresh while timer is running
-    if remaining > 0:
-        time.sleep(1)
-        st.rerun()
+    # Start / Pause button
+    if not st.session_state.lw_timer_running:
+        if st.button("▶ Start Rest Timer", use_container_width=True, key="lw_start_timer"):
+            # resume from where it was paused
+            st.session_state.lw_timer_start    = time.time() - (st.session_state.lw_timer_duration - remaining)
+            st.session_state.lw_timer_running  = True
+            st.session_state.lw_timer_remaining = None
+            st.rerun()
+    else:
+        if st.button("⏸ Pause", use_container_width=True, key="lw_pause_timer"):
+            st.session_state.lw_timer_remaining = remaining
+            st.session_state.lw_timer_running   = False
+            st.rerun()
 
-    # ── Custom timer ──
+    # Custom timer
     with st.expander("⏱ Set custom rest timer"):
         col_m, col_s = st.columns(2)
         with col_m:
-            c_min = st.number_input("Minutes", min_value=0, max_value=10, value=1, key="c_min")
+            c_min = st.number_input("Minutes", min_value=0, max_value=10, value=1, key="lw_c_min")
         with col_s:
-            c_sec = st.number_input("Seconds", min_value=0, max_value=59, value=0, key="c_sec")
+            c_sec = st.number_input("Seconds", min_value=0, max_value=59, value=0, key="lw_c_sec")
 
         st.caption("Presets:")
         p_cols = st.columns(5)
         presets = [("30s", 30), ("1 min", 60), ("90s", 90), ("2 min", 120), ("3 min", 180)]
         for i, (label, val) in enumerate(presets):
-            if p_cols[i].button(label, key=f"preset_{val}"):
-                st.session_state.custom_rest = val
+            if p_cols[i].button(label, key=f"lw_preset_{val}"):
+                st.session_state.lw_custom_rest = val
                 reset_timer()
                 st.rerun()
 
-        if st.button("Apply custom timer", use_container_width=True):
+        if st.button("Apply custom timer", use_container_width=True, key="lw_apply_timer"):
             total = c_min * 60 + c_sec
             if total > 0:
-                st.session_state.custom_rest = total
+                st.session_state.lw_custom_rest = total
                 reset_timer()
                 st.rerun()
 
-        if st.session_state.custom_rest is not None:
-            if st.button("Reset to workout default", use_container_width=True):
-                st.session_state.custom_rest = None
+        if st.session_state.lw_custom_rest is not None:
+            if st.button("Reset to workout default", use_container_width=True, key="lw_reset_timer"):
+                st.session_state.lw_custom_rest = None
                 reset_timer()
                 st.rerun()
 
     st.markdown("---")
 
-    # ── Stop / Next Set buttons ──
+    # Stop / Next Set
     col_stop, col_next = st.columns(2)
     with col_stop:
-        if st.button("⏹ Stop", use_container_width=True):
-            st.session_state.current_index = 0
+        if st.button("⏹ Stop", use_container_width=True, key="lw_stop"):
+            st.session_state.lw_current_index = 0
             reset_timer()
             st.success("Workout stopped. Great work!")
 
     with col_next:
-        if st.button("▶ Next Set", use_container_width=True, type="primary"):
+        if st.button("▶ Next Set", use_container_width=True, type="primary", key="lw_next"):
             if curr_idx + 1 < len(exercises):
-                st.session_state.current_index += 1
-            st.session_state.custom_rest = None   # reset custom on next exercise
+                st.session_state.lw_current_index += 1
+            st.session_state.lw_custom_rest = None
             reset_timer()
             st.rerun()
 
     st.markdown("---")
 
-    # ── Exercise cards ──
+    # Exercise cards
     col_curr, col_next_card = st.columns(2)
 
     with col_curr:
@@ -311,9 +322,8 @@ with tab_manage:
     st.markdown('<p class="page-title">Manage Exercises</p>', unsafe_allow_html=True)
     st.caption("Add new exercises, reorder, or remove them from your workout.")
 
-    exercises = st.session_state.exercises
+    exercises = st.session_state.lw_exercises
 
-    # ── Existing exercises with reorder + delete ──
     st.subheader("Your Workout")
 
     for i, ex in enumerate(exercises):
@@ -328,44 +338,43 @@ with tab_manage:
             </div>
             """, unsafe_allow_html=True)
 
-            if col_up.button("↑", key=f"up_{i}", disabled=(i == 0)):
+            if col_up.button("↑", key=f"lw_up_{i}", disabled=(i == 0)):
                 exercises[i], exercises[i-1] = exercises[i-1], exercises[i]
-                st.session_state.current_index = 0
+                st.session_state.lw_current_index = 0
                 reset_timer()
                 st.rerun()
 
-            if col_down.button("↓", key=f"down_{i}", disabled=(i == len(exercises) - 1)):
+            if col_down.button("↓", key=f"lw_down_{i}", disabled=(i == len(exercises) - 1)):
                 exercises[i], exercises[i+1] = exercises[i+1], exercises[i]
-                st.session_state.current_index = 0
+                st.session_state.lw_current_index = 0
                 reset_timer()
                 st.rerun()
 
-            if col_del.button("✕", key=f"del_{i}"):
+            if col_del.button("✕", key=f"lw_del_{i}"):
                 exercises.pop(i)
-                st.session_state.current_index = 0
+                st.session_state.lw_current_index = 0
                 reset_timer()
                 st.rerun()
 
     st.markdown("---")
 
-    # ── Add new exercise ──
     st.subheader("Log a New Exercise")
 
-    with st.form("add_exercise_form", clear_on_submit=True):
-        new_name   = st.text_input("Exercise name", placeholder="e.g. Shoulder Press")
+    with st.form("lw_add_exercise_form", clear_on_submit=True):
+        new_name = st.text_input("Exercise name", placeholder="e.g. Shoulder Press")
         col1, col2, col3 = st.columns(3)
         with col1:
-            new_sets   = st.number_input("Sets",  min_value=1, max_value=20, value=3)
+            new_sets = st.number_input("Sets", min_value=1, max_value=20, value=3)
         with col2:
-            new_reps   = st.number_input("Reps",  min_value=1, max_value=100, value=10)
+            new_reps = st.number_input("Reps", min_value=1, max_value=100, value=10)
         with col3:
             new_weight = st.text_input("Weight", placeholder="e.g. 25 lbs")
-        new_rest   = st.slider("Rest period (seconds)", min_value=15, max_value=300, value=60, step=5)
+        new_rest = st.slider("Rest period (seconds)", min_value=15, max_value=300, value=60, step=5)
 
         submitted = st.form_submit_button("Add Exercise", use_container_width=True, type="primary")
         if submitted:
             if new_name.strip():
-                st.session_state.exercises.append({
+                st.session_state.lw_exercises.append({
                     "name":         new_name.strip(),
                     "sets":         int(new_sets),
                     "reps":         int(new_reps),
@@ -379,10 +388,14 @@ with tab_manage:
 
     st.markdown("---")
 
-    # ── Reset to defaults ──
-    if st.button("Reset to default workout"):
-        st.session_state.exercises     = DEFAULT_EXERCISES.copy()
-        st.session_state.current_index = 0
-        st.session_state.custom_rest   = None
+    if st.button("Reset to default workout", key="lw_reset_defaults"):
+        st.session_state.lw_exercises     = DEFAULT_EXERCISES.copy()
+        st.session_state.lw_current_index = 0
+        st.session_state.lw_custom_rest   = None
         reset_timer()
         st.rerun()
+
+# Auto-refresh timer AFTER full page renders
+if st.session_state.lw_timer_running and remaining > 0:
+    time.sleep(1)
+    st.rerun()
