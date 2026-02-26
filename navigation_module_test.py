@@ -9,6 +9,7 @@ def test_get_nav_options_returns_list():
     assert "Home" in opts
     assert "Posts" in opts
     assert "Workouts" in opts
+    assert "Days Active" in opts
     # ensure ordering stable for the main subset
     assert opts[0] == "Home"
 
