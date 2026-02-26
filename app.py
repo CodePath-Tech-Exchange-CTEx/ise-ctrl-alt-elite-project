@@ -4,16 +4,6 @@
 #############################################################################
 
 import streamlit as st
-from modules import display_my_custom_component, display_post, display_genai_advice, display_activity_summary, display_recent_workouts
-from data_fetcher import get_user_posts, get_genai_advice, get_user_profile, get_user_sensor_data, get_user_workouts
-from modules import (
-    display_my_custom_component,
-    display_post,
-    display_genai_advice,
-    display_activity_summary,
-    display_recent_workouts,
-    display_days_active_calendar
-)
 
 from modules import (
     display_my_custom_component,
@@ -21,6 +11,8 @@ from modules import (
     display_genai_advice,
     display_activity_summary,
     display_recent_workouts,
+    display_days_active_calendar,
+
 )
 from data_fetcher import (
     get_user_posts,
@@ -30,6 +22,7 @@ from data_fetcher import (
     get_user_workouts,
 )
 
+
 import navigation_module as nav  # the new module we just added
 
 userId = "user1"
@@ -38,40 +31,6 @@ userId = "user1"
 # ---------------- Page renderers ----------------
 # each function below is a self-contained renderer for one nav tab
 
-    # Initialize page state
-    if "current_page" not in st.session_state:
-        st.session_state.current_page = "home"
-
-    # ---------------- HOME PAGE ----------------
-    if st.session_state.current_page == "home":
-        value = st.text_input('Enter your name')
-        display_my_custom_component(value)
-
-        st.divider()
-
-        if st.button("View Days Active 📅"):
-            st.session_state.current_page = "days_active"
-            st.rerun()
-
-    # ---------------- DAYS ACTIVE PAGE ----------------
-    elif st.session_state.current_page == "days_active":
-        st.subheader("Days Active")
-
-        workouts = get_user_workouts(userId)
-
-        display_days_active_calendar(
-            workouts_list=workouts,
-            key="home_days_active"
-        )
-
-        st.divider()
-
-        if st.button("⬅ Back to Home"):
-            st.session_state.current_page = "home"
-            st.rerun()
-# This is the starting point for your app. You do not need to change these lines
-if __name__ == '__main__':
-    display_app_page()
 
 def render_home():
     """Render the Home tab content."""
@@ -193,6 +152,26 @@ def render_profile():
         st.write(f"**Friends:** {', '.join(profile.get('friends', []))}")
     else:
         st.info("No profile available.")
+def render_days_active():
+    """Render the Days Active tab content."""
+    st.header("Days Active")
+
+    try:
+        workouts = get_user_workouts(userId)
+    except Exception as e:
+        st.error(f"Failed to load workouts: {e}")
+        workouts = []
+
+    # Uses workouts to seed active days + show streaks
+    display_days_active_calendar(
+        workouts_list=workouts,
+        key="days_active_tab",
+        week_start_label="Mon",   # or "Sun"
+        highlight_mode="today",   # or "focus"
+        show_controls=True,
+        show_metrics=True,
+        show_quick_actions=True,
+    )
 
 
 # ---------------- Application entry ----------------
@@ -207,7 +186,9 @@ def main():
         "Posts": render_posts,
         "Workouts": render_workouts,
         "Advice": render_advice,
+        "Days Active": render_days_active, 
         "Profile": render_profile,
+
     }
 
     # Let the navigation module render tabs and call our renderers

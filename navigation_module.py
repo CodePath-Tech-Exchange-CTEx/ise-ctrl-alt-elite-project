@@ -13,7 +13,7 @@ from typing import Dict, Callable, List
 import streamlit as st
 
 # canonical list of navigation tabs used by the app
-_NAV_OPTIONS: List[str] = ["Home", "Posts", "Workouts", "Advice", "Profile"]
+_NAV_OPTIONS: List[str] = ["Home", "Posts", "Workouts", "Days Active", "Advice", "Profile"]
 
 
 def get_nav_options() -> List[str]:
