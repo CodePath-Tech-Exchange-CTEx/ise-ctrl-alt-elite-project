@@ -193,7 +193,7 @@ def render_clickable_calendar(
 
 # ---------- UI ----------
 st.set_page_config(page_title="Days Active", layout="centered")
-st.title("🏋️ Days Active")
+st.title("Days Active")
 
 # Session state: store active days
 if "active_dates" not in st.session_state:
@@ -286,5 +286,5 @@ with c3:
         st.session_state.active_dates = set()
         st.rerun()
 
-with st.expander("Active dates (debug)"):
-    st.write(sorted(active_dates))
+#with st.expander("Active dates (debug)"):
+ #   st.write(sorted(active_dates))
