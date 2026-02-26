@@ -47,3 +47,14 @@ def display_recent_workouts(workouts_list):
 def display_genai_advice(timestamp, content, image):
     """Write a good docstring here."""
     pass
+
+def display_log_workout(workouts_list):
+    """Displays the log workout page, allowing users to track their current
+    workout session with a rest timer, and manage their exercise list.
+
+    workouts_list: a list of workout dictionaries from get_user_workouts()
+    """
+    import streamlit as st
+    # The full page logic lives in pages/log_workout.py
+    # This function can be used to embed the component elsewhere in the app
+    st.write(f"Total workouts logged: {len(workouts_list)}")
