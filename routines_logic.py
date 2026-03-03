@@ -6,7 +6,7 @@ from typing import Dict, List
 
 @dataclass
 class RoutinesState:
-    routines: Dict[str, List[str]] = field(default_factory=dict)
+    routines: Dict[str, List[dict]] = field(default_factory=dict)
     confirm_delete: Dict[str, bool] = field(default_factory=dict)
     open_routine: str | None = None
     active_routine: str | None = None
@@ -24,14 +24,18 @@ def create_routine(state: RoutinesState, name: str) -> str:
     return "created"
 
 
-def add_exercise(state: RoutinesState, routine_name: str, exercise: str) -> str:
-    """Add exercise to a routine. Returns status: 'missing_routine'|'empty'|'added'."""
+def add_exercise(state: RoutinesState, routine_name: str, exercise_data: dict) -> str:
+    """Add exercise to a routine. Returns 'missing_routine'|'empty'|'added'."""
+    
     if routine_name not in state.routines:
         return "missing_routine"
-    ex = (exercise or "").strip()
-    if not ex:
+
+    # Validate exercise name only
+    name = exercise_data.get("name", "").strip()
+    if not name:
         return "empty"
-    state.routines[routine_name].append(ex)
+
+    state.routines[routine_name].append(exercise_data)
     state.open_routine = routine_name
     return "added"
 
@@ -77,4 +81,7 @@ def start_routine(state: RoutinesState, routine_name: str) -> str:
         return "missing_routine"
     state.active_routine = routine_name
     state.open_routine = routine_name
+
+    import streamlit as st 
+    st.session_state.lw_exercises = state.routines[routine_name].copy()
     return "started"

@@ -1,4 +1,5 @@
 # tests/test_routines_logic.py
+import streamlit as st
 from routines_logic import (
     RoutinesState,
     create_routine,
@@ -9,6 +10,16 @@ from routines_logic import (
     confirm_delete,
     start_routine,
 )
+
+
+def sample_exercise(name="Squats"):
+    return {
+        "name": name,
+        "sets": 3,
+        "reps": 10,
+        "weight": "135 lbs",
+        "rest_seconds": 60,
+    }
 
 
 def test_create_routine_empty():
@@ -33,22 +44,30 @@ def test_create_routine_duplicate():
 def test_add_exercise_empty_rejected():
     s = RoutinesState()
     create_routine(s, "Leg Day")
-    assert add_exercise(s, "Leg Day", "") == "empty"
+
+    empty_ex = sample_exercise("")
+    assert add_exercise(s, "Leg Day", empty_ex) == "empty"
     assert s.routines["Leg Day"] == []
 
 
 def test_add_exercise_success():
     s = RoutinesState()
     create_routine(s, "Leg Day")
-    assert add_exercise(s, "Leg Day", "Squats") == "added"
-    assert s.routines["Leg Day"] == ["Squats"]
+
+    ex = sample_exercise("Squats")
+    assert add_exercise(s, "Leg Day", ex) == "added"
+
+    assert s.routines["Leg Day"] == [ex]
     assert s.open_routine == "Leg Day"
 
 
 def test_remove_exercise_success():
     s = RoutinesState()
     create_routine(s, "Leg Day")
-    add_exercise(s, "Leg Day", "Squats")
+
+    ex = sample_exercise()
+    add_exercise(s, "Leg Day", ex)
+
     assert remove_exercise(s, "Leg Day", 0) == "removed"
     assert s.routines["Leg Day"] == []
 
@@ -56,8 +75,10 @@ def test_remove_exercise_success():
 def test_delete_flow_cancel():
     s = RoutinesState()
     create_routine(s, "Leg Day")
+
     assert request_delete(s, "Leg Day") == "requested"
     cancel_delete(s, "Leg Day")
+
     assert s.confirm_delete["Leg Day"] is False
     assert "Leg Day" in s.routines
 
@@ -65,8 +86,10 @@ def test_delete_flow_cancel():
 def test_delete_flow_confirm():
     s = RoutinesState()
     create_routine(s, "Leg Day")
+
     request_delete(s, "Leg Day")
     assert confirm_delete(s, "Leg Day") == "deleted"
+
     assert "Leg Day" not in s.routines
     assert s.open_routine is None
 
@@ -74,5 +97,11 @@ def test_delete_flow_confirm():
 def test_start_routine_sets_active():
     s = RoutinesState()
     create_routine(s, "Leg Day")
+
+    # Streamlit session state setup for test
+    if "lw_exercises" not in st.session_state:
+        st.session_state.lw_exercises = []
+
     assert start_routine(s, "Leg Day") == "started"
     assert s.active_routine == "Leg Day"
+    assert st.session_state.lw_exercises == s.routines["Leg Day"]

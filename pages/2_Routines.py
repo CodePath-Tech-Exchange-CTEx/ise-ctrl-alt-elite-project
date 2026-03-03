@@ -1,129 +1,138 @@
+# ============================================================
+# ROUTINES PAGE
+# ============================================================
+
 import streamlit as st
-from routines_logic import RoutinesState, create_routine, add_exercise, remove_exercise, request_delete, cancel_delete, confirm_delete, start_routine
-st.set_page_config(layout="wide")
+from routines_logic import (
+    create_routine,
+    add_exercise,
+    remove_exercise,
+    start_routine
+)
 
-st.title("Your Routines")
-st.caption("Save workouts you repeat. Add exercises, then start when you're ready!")
+state = st.session_state.routines_state
 
-# Fresh every session (no sample routines)
-if "routines" not in st.session_state:
-    st.session_state.routines = {}
+st.markdown('<p class="page-title">Routines</p>', unsafe_allow_html=True)
+st.caption("Create and manage structured workout routines.")
 
-if "confirm_delete" not in st.session_state:
-    st.session_state.confirm_delete = {}
+# ------------------------------------------------------------
+# CREATE ROUTINE
+# ------------------------------------------------------------
 
-# Track which routine should stay open after reruns
-if "open_routine" not in st.session_state:
-    st.session_state.open_routine = None
-
-# Create routine
-with st.expander("Create a routine", expanded=False):
-    with st.form("create_routine_form", clear_on_submit=True):
-        name = st.text_input("Routine name", placeholder="e.g., Leg Day", key="routine_name_input")
-        submitted = st.form_submit_button("Create")
+with st.form("create_routine_form"):
+    routine_name = st.text_input("New Routine Name")
+    submitted = st.form_submit_button("Create Routine", use_container_width=True)
 
     if submitted:
-        routine_name = name.strip()
-        if not routine_name:
-            st.warning("Please enter a routine name.")
-        elif routine_name in st.session_state.routines:
-            st.warning("That routine already exists.")
+        result = create_routine(state, routine_name)
+
+        if result == "empty":
+            st.error("Routine name cannot be empty.")
+        elif result == "duplicate":
+            st.error("Routine already exists.")
         else:
-            st.session_state.routines[routine_name] = []
-            st.session_state.open_routine = routine_name
-            st.success("Routine created.")
+            st.success("Routine created!")
             st.rerun()
 
-st.divider()
+st.markdown("---")
 
-# Empty state
-if not st.session_state.routines:
-    st.info("No routines yet. Create your first routine above.")
-    st.stop()
+# ------------------------------------------------------------
+# SELECT ROUTINE
+# ------------------------------------------------------------
 
-# Routine list
-for routine_name in sorted(st.session_state.routines.keys()):
-    exercises = st.session_state.routines[routine_name]
-    exercise_count = len(exercises)
+if state.routines:
+    selected = st.selectbox(
+        "Select Routine",
+        list(state.routines.keys()),
+        index=list(state.routines.keys()).index(state.open_routine)
+        if state.open_routine in state.routines else 0
+    )
+    state.open_routine = selected
 
-    is_open = (st.session_state.open_routine == routine_name)
+    exercises = state.routines[selected]
 
-    with st.expander(
-        f"{routine_name}  ·  {exercise_count} exercise{'s' if exercise_count != 1 else ''}",
-        expanded=is_open
-    ):
-        main_col, actions_col = st.columns([3, 1])
+    st.subheader("Exercises")
 
-        # Exercises list
-        with main_col:
-            st.subheader("Exercises")
-            if not exercises:
-                st.caption("No exercises yet. Add one on the right.")
-            else:
-                for i, ex in enumerate(exercises):
-                    ex_col, del_ex_col = st.columns([10, 1])
-                    ex_col.write(f"• {ex}")
-                    if del_ex_col.button("🗑️", key=f"rm_{routine_name}_{i}", help="Remove exercise"):
-                        st.session_state.routines[routine_name].pop(i)
-                        st.session_state.open_routine = routine_name
-                        st.rerun()
+    # --------------------------------------------------------
+    # DISPLAY EXERCISES (Manage Workouts Style)
+    # --------------------------------------------------------
 
-        # Actions sidebar
-        with actions_col:
-            st.subheader("Actions")
+    for i, ex in enumerate(exercises):
+        with st.container():
+            col_name, col_up, col_down, col_del = st.columns([4, 1, 1, 1])
 
-            # Start routine -> redirect intent
-            if st.button("▶️ Start Routine", key=f"start_{routine_name}", use_container_width=True):
-                st.session_state.active_routine = routine_name
-                st.session_state.open_routine = routine_name
-                try:
-                    # Update this path later to match your teammate's actual log workout filename
-                    st.switch_page("pages/3_Log_Workout.py")
-                except Exception:
-                    st.info(
-                        "Log Workout page not merged yet. This button is wired to redirect once it exists."
-                    )
+            col_name.markdown(f"""
+            <div class="ex-card" style="margin-bottom:4px">
+              <div class="ex-card-name">{i+1}. {ex['name']}</div>
+              <div class="ex-card-meta">
+                {ex['sets']} sets · {ex['reps']} reps · {ex['weight']} · rest {ex.get('rest_seconds', 60)}s
+              </div>
+            </div>
+            """, unsafe_allow_html=True)
 
-            # Delete routine with confirmation
-            if st.button("🗑️ Delete Routine", key=f"delete_{routine_name}", use_container_width=True):
-                st.session_state.confirm_delete[routine_name] = True
-                st.session_state.open_routine = routine_name
+            if col_up.button("↑", key=f"r_up_{i}", disabled=(i == 0)):
+                exercises[i], exercises[i-1] = exercises[i-1], exercises[i]
                 st.rerun()
 
-            if st.session_state.confirm_delete.get(routine_name, False):
-                st.warning(f"Are you sure you want to delete **{routine_name}**?")
-                c1, c2 = st.columns(2)
+            if col_down.button("↓", key=f"r_down_{i}", disabled=(i == len(exercises)-1)):
+                exercises[i], exercises[i+1] = exercises[i+1], exercises[i]
+                st.rerun()
 
-                if c1.button("Yes", key=f"confirm_del_{routine_name}", use_container_width=True):
-                    del st.session_state.routines[routine_name]
-                    st.session_state.confirm_delete[routine_name] = False
-                    st.session_state.open_routine = None
-                    st.rerun()
+            if col_del.button("✕", key=f"r_del_{i}"):
+                remove_exercise(state, selected, i)
+                st.rerun()
 
-                if c2.button("Cancel", key=f"cancel_del_{routine_name}", use_container_width=True):
-                    st.session_state.confirm_delete[routine_name] = False
-                    st.session_state.open_routine = routine_name
-                    st.rerun()
+    st.markdown("---")
 
-            st.divider()
-            st.subheader("Add Exercise")
+    # --------------------------------------------------------
+    # ADD EXERCISE (Same Form As Manage Tab)
+    # --------------------------------------------------------
 
-            # Add exercise
-            with st.form(f"add_exercise_form_{routine_name}", clear_on_submit=True):
-                new_ex = st.text_input(
-                    "New exercise name",
-                    placeholder="e.g., Squats",
-                    label_visibility="collapsed",
-                    key=f"new_ex_input_{routine_name}",
+    st.subheader("Add Exercise to Routine")
+
+    with st.form("add_exercise_form", clear_on_submit=True):
+        new_name = st.text_input("Exercise name")
+        col1, col2, col3 = st.columns(3)
+
+        with col1:
+            new_sets = st.number_input("Sets", 1, 20, 3)
+        with col2:
+            new_reps = st.number_input("Reps", 1, 100, 10)
+        with col3:
+            new_weight = st.text_input("Weight", placeholder="e.g. 25 lbs")
+
+        new_rest = st.slider("Rest period (seconds)", 15, 300, 60, step=5)
+
+        submitted = st.form_submit_button("Add Exercise", use_container_width=True)
+
+        if submitted:
+            if new_name.strip():
+                add_exercise(
+                    state,
+                    selected,
+                    {
+                        "name": new_name.strip(),
+                        "sets": int(new_sets),
+                        "reps": int(new_reps),
+                        "weight": new_weight.strip() or "BW",
+                        "rest_seconds": int(new_rest),
+                    }
                 )
-                add = st.form_submit_button("➕ Add")
+                st.success("Exercise added!")
+                st.rerun()
+            else:
+                st.error("Please enter an exercise name.")
 
-                if add:
-                    ex_name = new_ex.strip()
-                    if not ex_name:
-                        st.warning("Please enter an exercise name.")
-                    else:
-                        st.session_state.routines[routine_name].append(ex_name)
-                        st.session_state.open_routine = routine_name
-                        st.success("Exercise added.")
-                        st.rerun()
+    st.markdown("---")
+
+    # --------------------------------------------------------
+    # START ROUTINE
+    # --------------------------------------------------------
+
+    if st.button("Start This Routine", use_container_width=True, type="primary"):
+        start_routine(state, selected)
+        st.success("Routine loaded into workout page!")
+        st.rerun()
+
+else:
+    st.info("Create a routine to get started.")
