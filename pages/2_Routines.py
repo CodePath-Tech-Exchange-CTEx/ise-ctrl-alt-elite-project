@@ -1,5 +1,5 @@
 import streamlit as st
-
+from routines_logic import RoutinesState, create_routine, add_exercise, remove_exercise, request_delete, cancel_delete, confirm_delete, start_routine
 st.set_page_config(layout="wide")
 
 st.title("Your Routines")
@@ -19,7 +19,7 @@ if "open_routine" not in st.session_state:
 # Create routine
 with st.expander("Create a routine", expanded=False):
     with st.form("create_routine_form", clear_on_submit=True):
-        name = st.text_input("Routine name", placeholder="e.g., Leg Day")
+        name = st.text_input("Routine name", placeholder="e.g., Leg Day", key="routine_name_input")
         submitted = st.form_submit_button("Create")
 
     if submitted:
@@ -114,6 +114,7 @@ for routine_name in sorted(st.session_state.routines.keys()):
                     "New exercise name",
                     placeholder="e.g., Squats",
                     label_visibility="collapsed",
+                    key=f"new_ex_input_{routine_name}",
                 )
                 add = st.form_submit_button("➕ Add")
 
