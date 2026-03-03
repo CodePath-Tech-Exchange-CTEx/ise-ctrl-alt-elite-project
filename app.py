@@ -22,6 +22,11 @@ from data_fetcher import (
     get_user_workouts,
 )
 
+from routines_logic import RoutinesState
+
+if "routines_state" not in st.session_state:
+    st.session_state.routines_state = RoutinesState()
+
 
 import navigation_module as nav  # the new module we just added
 
