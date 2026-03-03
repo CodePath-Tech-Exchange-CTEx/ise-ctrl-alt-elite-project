@@ -130,9 +130,10 @@ if state.routines:
     # --------------------------------------------------------
 
     if st.button("Start This Routine", use_container_width=True, type="primary"):
-        start_routine(state, selected)
-        st.success("Routine loaded into workout page!")
-        st.rerun()
+        result = start_routine(state, selected)
+        
+        if result == "started":
+            st.switch_page("pages/log_workout.py") 
 
 else:
     st.info("Create a routine to get started.")

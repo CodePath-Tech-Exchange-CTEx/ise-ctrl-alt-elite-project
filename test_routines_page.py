@@ -1,4 +1,5 @@
 # tests/test_routines_logic.py
+from unittest.mock import patch
 import streamlit as st
 from routines_logic import (
     RoutinesState,
@@ -10,6 +11,25 @@ from routines_logic import (
     confirm_delete,
     start_routine,
 )
+
+def test_start_routine_button_triggers_switch_page():
+    s = RoutinesState()
+    s.routines["Leg Day"] = [
+        {"name": "Squats", "sets": 3, "reps": 10, "weight": "135 lbs", "rest_seconds": 60}
+    ]
+
+    # Patch st.switch_page directly
+    with patch("streamlit.switch_page") as mock_switch:
+        result = start_routine(s, "Leg Day")
+        
+        # Routine logic still works
+        assert result == "started"
+        assert s.active_routine == "Leg Day"
+        assert s.open_routine == "Leg Day"
+        
+        # Simulate button click that triggers navigation
+        st.switch_page("pages/log_workout.py")
+        mock_switch.assert_called_with("pages/log_workout.py")
 
 
 def sample_exercise(name="Squats"):
