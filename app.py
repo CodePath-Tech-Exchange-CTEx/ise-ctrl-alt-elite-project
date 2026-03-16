@@ -4,6 +4,8 @@
 #############################################################################
 
 import streamlit as st
+import routines_logic as logic
+from routines_ui import render_routines_page
 
 from modules import (
     display_my_custom_component,
@@ -36,6 +38,47 @@ userId = "user1"
 # ---------------- Page renderers ----------------
 # each function below is a self-contained renderer for one nav tab
 
+import routines_logic as logic
+
+def render_routines():
+    st.header("Workout Routines")
+    state = st.session_state.routines_state
+
+    # --- UI to Create a New Routine ---
+    with st.expander("➕ Create New Routine"):
+        new_name = st.text_input("Routine Name", key="new_routine_name")
+        if st.button("Save Routine"):
+            result = logic.create_routine(state, new_name)
+            if result == "created":
+                st.success(f"Created {new_name}!")
+                st.rerun()
+            elif result == "duplicate":
+                st.error("That name already exists.")
+
+    # --- List Existing Routines ---
+    if not state.routines:
+        st.info("You haven't created any routines yet.")
+    else:
+        for name in list(state.routines.keys()):
+            col1, col2 = st.columns([4, 1])
+            with col1:
+                if st.button(f"📖 {name}", key=f"open_{name}"):
+                    state.open_routine = name
+            with col2:
+                if st.button("🗑️", key=f"del_{name}"):
+                    logic.request_delete(state, name)
+
+            # Show details if this routine is open
+            if state.open_routine == name:
+                st.write(f"Exercises in **{name}**:")
+                for i, ex in enumerate(state.routines[name]):
+                    st.text(f"{i+1}. {ex.get('name')}")
+                
+                # Simple add exercise UI
+                ex_name = st.text_input("Exercise Name", key=f"ex_input_{name}")
+                if st.button("Add Exercise", key=f"add_btn_{name}"):
+                    logic.add_exercise(state, name, {"name": ex_name})
+                    st.rerun()
 
 def render_home():
     """Render the Home tab content."""
@@ -188,12 +231,12 @@ def main():
     # Build mapping: nav label -> renderer function
     mapping = {
         "Home": render_home,
+        "Routines": render_routines_page,  # <--- ADD THIS LINE
         "Posts": render_posts,
         "Workouts": render_workouts,
         "Advice": render_advice,
         "Days Active": render_days_active, 
         "Profile": render_profile,
-
     }
 
     # Let the navigation module render tabs and call our renderers
