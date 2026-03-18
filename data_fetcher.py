@@ -9,7 +9,7 @@ info = st.secrets["connections"]["gcp"]
 creds = service_account.Credentials.from_service_account_info(info)
 
 # Initialize the BigQuery Client
-client = bigquery.Client(credentials=creds, project=info["project_id"])
+client = bigquery.Client(credentials=creds, project="christian-stokes-hu")
 
 def get_workout_plan(routine_id):
     """
@@ -37,10 +37,14 @@ def get_workout_plan(routine_id):
         ORDER BY re.OrderIndex ASC
     """
     try:
+        print(f"DEBUG: Starting BigQuery fetch for {routine_id}...") # This goes to terminal
         query_job = client.query(query)
-        return query_job.to_dataframe().to_dict('records')
+        results = query_job.to_dataframe().to_dict('records')
+        
+        print(f"DEBUG: Found {len(results)} exercises.") # This goes to terminal
+        return results
     except Exception as e:
-        print(f"Error fetching plan: {e}")
+        print(f"!!! CRITICAL ERROR: {e}") # This forces the error to show in terminal
         return []
 
 def save_finished_workout(user_id, routine_id, start_time, exercises_completed):
