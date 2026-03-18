@@ -1,43 +1,87 @@
 import streamlit as st
 from google.cloud import bigquery
 from google.oauth2 import service_account
+import uuid
+from datetime import datetime
 
 # Create the credentials object from Streamlit secrets
 info = st.secrets["connections"]["gcp"]
 creds = service_account.Credentials.from_service_account_info(info)
 
 # Initialize the BigQuery Client
-client = bigquery.Client(credentials=creds, project=info["christian-stokes-hu"])
+client = bigquery.Client(credentials=creds, project=info["project_id"])
 
 def get_workout_plan(routine_id):
     """
     Fetches the full list of exercises for a specific routine.
     Efficiency: One trip to the database to get the entire plan.
     """
+
+    PROJECT = "christian-stokes-hu"
+    DATASET = "ISE"
+
     query = f"""
-        SELECT exercise_name, sets, reps, weight, rest_seconds
-        FROM `christian-stokes-hu.ISE.Routines`
-        WHERE routine_id = 'RoutineID'
-        ORDER BY exercise_order ASC
+        SELECT 
+            e.ExerciseID, 
+            e.Name, 
+            e.MuscleGroup, 
+            e.Sets, 
+            e.Reps, 
+            e.WeightValue, 
+            e.WeightUnit, 
+            e.RestSeconds
+        FROM `christian-stokes-hu.ISE.RoutineExercises` AS re
+        JOIN `christian-stokes-hu.ISE.Exercise` AS e 
+          ON re.ExerciseID = e.ExerciseID
+        WHERE re.RoutineID = '{routine_id}'
+        ORDER BY re.OrderIndex ASC
     """
-    return client.query(query).to_dataframe().to_dict('records')
+    try:
+        query_job = client.query(query)
+        return query_job.to_dataframe().to_dict('records')
+    except Exception as e:
+        print(f"Error fetching plan: {e}")
+        return []
 
-def save_finished_workout(user_id, routine_id, logs_list):
+def save_finished_workout(user_id, routine_id, start_time, exercises_completed):
     """
-    Saves the completed workout history.
-    logs_list: A list of dicts like [{'ex': 'Curl', 'reps': 12}, {...}]
-    Efficiency: Uses insert_rows_json to batch-upload every set in one request.
+    1. Creates a Workout session header.
+    2. Logs each exercise performance into the Activity table.
     """
-    table_id = f"christian-stokes-hi.ISE.Workouts"
+    PROJECT = "christian-stokes-hu"
+    DATASET = "ISE"
     
-    # Add metadata to each entry (like timestamp and user_id)
-    import datetime
-    timestamp = datetime.datetime.now().isoformat()
-    
-    for entry in logs_list:
-        entry['UserID'] = user_id
-        entry['RoutineID'] = routine_id
-        entry['EndTimestamp'] = timestamp
+    # Generate a unique ID for this specific workout session
+    workout_id = str(uuid.uuid4())
+    end_time = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
 
-    errors = client.insert_rows_json(table_id, logs_list)
-    return errors == []
+    # Step 1: Insert into Workouts Table
+    workout_header = [{
+        "WorkoutID": workout_id,
+        "UserID": user_id,
+        "RoutineID": routine_id,
+        "StartTimestamp": start_time,
+        "EndTimestamp": end_time
+    }]
+    
+    # Step 2: Prepare Activity Rows
+    activity_rows = []
+    for ex in exercises_completed:
+        activity_rows.append({
+            "ActivityID": str(uuid.uuid4()),
+            "WorkoutID": workout_id,
+            "ExerciseID": ex['ExerciseID'],
+            "SetsCompleted": ex['Sets'], # Or get from user input if you added a counter
+            "RepsCompleted": ex['Reps'],
+            "WeightValue": ex['WeightValue'],
+            "WeightUnit": ex['WeightUnit']
+        })
+
+    try:
+        # Batch insert both (Efficiency: minimal API calls)
+        client.insert_rows_json(f"{PROJECT}.{DATASET}.Workouts", workout_header)
+        errors = client.insert_rows_json(f"{PROJECT}.{DATASET}.Activity", activity_rows)
+        return errors == []
+    except Exception as e:
+        print(f"Error saving workout: {e}")
+        return False

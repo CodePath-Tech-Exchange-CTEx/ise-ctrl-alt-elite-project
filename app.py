@@ -18,11 +18,8 @@ from modules import (
 
 )
 from data_fetcher import (
-    get_user_posts,
-    get_genai_advice,
-    get_user_profile,
-    get_user_sensor_data,
-    get_user_workouts,
+    get_workout_plan,
+    save_finished_workout
 )
 
 from routines_logic import RoutinesState
