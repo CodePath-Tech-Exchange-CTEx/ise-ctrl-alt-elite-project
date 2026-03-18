@@ -6,6 +6,7 @@
 import streamlit as st
 import routines_logic as logic
 from routines_ui import render_routines_page
+from log_workout import render_log_workout
 
 from modules import (
     display_my_custom_component,
@@ -227,12 +228,27 @@ def render_days_active():
 def main():
     """Wire navigation to the per-page renderers with navigation_module."""
     st.set_page_config(page_title="SDS Demo", layout="wide")
+    st.markdown("""
+    <style>
+    /* Force the Tab text color to be dark/visible */
+    button[data-baseweb="tab"] p {
+        color: #31333F !important; /* This is Streamlit's default dark text color */
+        font-weight: 600;
+    }
+
+    /* Optional: Change the color of the active (selected) tab */
+    button[aria-selected="true"] p {
+        color: #FF4B4B !important; /* A nice red/orange to show it's active */
+    }
+    </style>
+""", unsafe_allow_html=True)
 
     # Build mapping: nav label -> renderer function
     mapping = {
         "Home": render_home,
         "Routines": render_routines_page,  # <--- ADD THIS LINE
         "Posts": render_posts,
+        "Log Workout": render_log_workout,
         "Workouts": render_workouts,
         "Advice": render_advice,
         "Days Active": render_days_active, 
