@@ -3,13 +3,14 @@ from google.cloud import bigquery
 from google.oauth2 import service_account
 import uuid
 from datetime import datetime
+from google.api_core import exceptions
 
 # Create the credentials object from Streamlit secrets
 info = st.secrets["connections"]["gcp"]
 creds = service_account.Credentials.from_service_account_info(info)
 
 # Initialize the BigQuery Client
-client = bigquery.Client(credentials=creds, project="christian-stokes-hu")
+client = bigquery.Client(credentials=creds, project="kimberly-mathieu-hu")
 
 def get_workout_plan(routine_id):
     """
@@ -33,7 +34,7 @@ def get_workout_plan(routine_id):
         FROM `christian-stokes-hu.ISE.RoutineExercises` AS re
         JOIN `christian-stokes-hu.ISE.Exercise` AS e 
           ON re.ExerciseID = e.ExerciseID
-        WHERE re.RoutineID = '{routine_id}'
+        WHERE TRIM(re.RoutineID) = TRIM('{routine_id}')
         ORDER BY re.OrderIndex ASC
     """
     try:
@@ -89,3 +90,24 @@ def save_finished_workout(user_id, routine_id, start_time, exercises_completed):
     except Exception as e:
         print(f"Error saving workout: {e}")
         return False
+    
+def get_user_profile(user_id):
+    # Temporary mock data until the DB is ready
+    return {
+        "full_name": "Test User",
+        "username": "tester123",
+        "friends": ["friend1", "friend2"],
+        "profile_image": None
+    }
+
+def get_user_workouts(user_id):
+    return [] # Return empty list so the page loads without crashing
+
+def get_user_posts(user_id):
+    return []
+
+def get_user_sensor_data(user_id):
+    return []
+
+def get_genai_advice(user_id):
+    return None

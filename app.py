@@ -8,6 +8,16 @@ import routines_logic as logic
 from routines_ui import render_routines_page
 from log_workout import render_log_workout
 
+from data_fetcher import (
+    get_workout_plan,
+    save_finished_workout,
+    get_user_profile,      # Add this
+    get_user_workouts,     # Add this
+    get_user_posts,        # Add this
+    get_genai_advice,      # Add this
+    get_user_sensor_data   # Add this (if used in render_workouts)
+)
+
 from modules import (
     display_my_custom_component,
     display_post,
