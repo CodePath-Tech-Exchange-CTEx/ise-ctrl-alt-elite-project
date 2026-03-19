@@ -9,7 +9,7 @@ try:
     if "connections" in st.secrets and "gcp" in st.secrets["connections"]:
         info = st.secrets["connections"]["gcp"]
         creds = service_account.Credentials.from_service_account_info(info)
-        client = bigquery.Client(credentials=creds, project="christian-stokes-hu")
+        client = bigquery.Client(credentials=creds, project="kimberly-mathieu-hu")
     else:
         # This happens in GitHub Actions
         client = None 
