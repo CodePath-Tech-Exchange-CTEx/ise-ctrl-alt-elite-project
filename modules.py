@@ -425,3 +425,6 @@ def display_log_workout(workouts_list):
     # The full page logic lives in pages/log_workout.py
     # This function can be used to embed the component elsewhere in the app
     st.write(f"Total workouts logged: {len(workouts_list)}")
+
+
+

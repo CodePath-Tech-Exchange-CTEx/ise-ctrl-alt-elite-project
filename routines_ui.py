@@ -10,6 +10,7 @@ from routines_logic import (
     start_routine
 )
 
+
 def render_routines_page():
     state = st.session_state.routines_state
 
@@ -134,7 +135,8 @@ def render_routines_page():
             result = start_routine(state, selected)
             
             if result == "started":
-                st.switch_page("pages/log_workout.py") 
+                st.success("Routine loaded. Click the Log Workout tab.")
+                st.rerun()
 
     else:
         st.info("Create a routine to get started.")

@@ -4,6 +4,10 @@ from google.oauth2 import service_account
 import uuid
 from datetime import datetime
 from google.api_core import exceptions
+#Added for the writing routine and exercises-----
+
+from google.cloud.bigquery import QueryJobConfig, ScalarQueryParameter
+
 
 try:
     if "connections" in st.secrets and "gcp" in st.secrets["connections"]:
@@ -116,3 +120,74 @@ def get_user_sensor_data(user_id):
 
 def get_genai_advice(user_id):
     return None
+
+# Added for writing routines and exercies to DB
+PROJECT = "christian-stokes-hu"
+DATASET = "ISE"
+
+def save_routine_to_db(user_id, routine_name, exercises, routine_id=None):
+    """
+    Saves one routine and all of its exercises to BigQuery.
+    Deletes the old version first, then inserts the updated one.
+    """
+    if client is None:
+        return False
+
+    routine_id = routine_id or str(uuid.uuid4())
+    now = datetime.utcnow().isoformat()
+
+    try:
+        delete_cfg = QueryJobConfig(
+            query_parameters=[
+                ScalarQueryParameter("routine_id", "STRING", routine_id)
+            ]
+        )
+
+        client.query(
+            f"DELETE FROM `{PROJECT}.{DATASET}.RoutineExercises` WHERE RoutineID = @routine_id",
+            job_config=delete_cfg,
+        ).result()
+
+        client.query(
+            f"DELETE FROM `{PROJECT}.{DATASET}.Routines` WHERE RoutineID = @routine_id",
+            job_config=delete_cfg,
+        ).result()
+
+        routine_row = [{
+            "RoutineID": routine_id,
+            "UserID": user_id,
+            "RoutineName": routine_name,
+            "CreatedAt": now,
+            "UpdatedAt": now,
+        }]
+
+        client.insert_rows_json(f"{PROJECT}.{DATASET}.Routines", routine_row)
+
+        exercise_rows = []
+        for i, ex in enumerate(exercises):
+            exercise_rows.append({
+                "ExerciseID": ex.get("exercise_id", str(uuid.uuid4())),
+                "RoutineID": routine_id,
+                "UserID": user_id,
+                "ExerciseName": ex.get("name", ""),
+                "Sets": int(ex.get("sets", 3)),
+                "Reps": int(ex.get("reps", 10)),
+                "WeightValue": float(ex.get("weight_value", 0)),
+                "WeightUnit": ex.get("weight_unit", "lbs"),
+                "RestSeconds": int(ex.get("rest_seconds", 60)),
+                "OrderIndex": i,
+                "CreatedAt": now,
+                "UpdatedAt": now,
+            })
+
+        if exercise_rows:
+            client.insert_rows_json(f"{PROJECT}.{DATASET}.RoutineExercises", exercise_rows)
+
+        return True
+
+    except Exception as e:
+        print(f"Error saving routine to DB: {e}")
+        return False
+
+
+

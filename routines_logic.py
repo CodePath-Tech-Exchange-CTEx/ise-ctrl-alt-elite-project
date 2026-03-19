@@ -2,7 +2,9 @@
 from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Dict, List
-
+#Added for writing routine
+import streamlit as st
+from data_fetcher import save_routine_to_db
 
 @dataclass
 class RoutinesState:
@@ -21,6 +23,12 @@ def create_routine(state: RoutinesState, name: str) -> str:
         return "duplicate"
     state.routines[routine_name] = []
     state.open_routine = routine_name
+    #Added for writing routine
+    save_routine_to_db(
+        user_id=st.session_state.get("user_id", "user1"),
+        routine_name=routine_name,
+        exercises=[],
+    )
     return "created"
 
 
@@ -37,6 +45,12 @@ def add_exercise(state: RoutinesState, routine_name: str, exercise_data: dict) -
 
     state.routines[routine_name].append(exercise_data)
     state.open_routine = routine_name
+    #Added for writing exercies to db
+    save_routine_to_db(
+        user_id=st.session_state.get("user_id", "user1"),
+        routine_name=routine_name,
+        exercises=state.routines[routine_name],
+    )
     return "added"
 
 
@@ -79,9 +93,26 @@ def start_routine(state: RoutinesState, routine_name: str) -> str:
     """Start routine. Returns 'missing_routine'|'started'."""
     if routine_name not in state.routines:
         return "missing_routine"
-    state.active_routine = routine_name
-    state.open_routine = routine_name
+    # state.active_routine = routine_name
+    # state.open_routine = routine_name
 
     import streamlit as st 
-    st.session_state.lw_exercises = state.routines[routine_name].copy()
+    import uuid
+    from datetime import datetime
+    #Added for the loggind exercies and routine
+    converted = []
+    for ex in state.routines[routine_name]:
+        converted.append({
+            "ExerciseID": ex.get("exercise_id", str(uuid.uuid4())),
+            "Name": ex.get("name", ""),
+            "Sets": int(ex.get("sets", 3)),
+            "Reps": int(ex.get("reps", 10)),
+            "WeightValue": float(ex.get("weight_value", 0)),
+            "WeightUnit": ex.get("weight_unit", "lbs"),
+            "RestSeconds": int(ex.get("rest_seconds", 60)),
+        })
+
+    st.session_state.lw_exercises = converted
+    st.session_state.lw_current_index = 0
+    st.session_state.lw_start_time = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     return "started"
