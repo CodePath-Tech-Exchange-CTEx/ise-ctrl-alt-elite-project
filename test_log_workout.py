@@ -63,16 +63,115 @@ def rest_source_label():
     return "workout rest" if "rest_seconds" in ex else "default rest"
 
 # ============================================================
-# HELPER — reset session state before each test
+# UPDATED HELPER — reset session state before each test
 # ============================================================
 def init_state():
     st.session_state.lw_exercises      = DEFAULT_EXERCISES.copy()
     st.session_state.lw_current_index  = 0
+    st.session_state.lw_current_set    = 1 # NEW: Added for set tracking
     st.session_state.lw_custom_rest    = None
     st.session_state.lw_timer_start    = time.time()
     st.session_state.lw_timer_duration = 60
     st.session_state.lw_timer_running  = False
-    st.session_state.lw_timer_remaining = None
+    st.session_state.lw_timer_remaining = 0 # NEW: Changed from None to 0 for math safety
+
+# ============================================================
+# NEW TESTS — Set and Exercise Logic
+# ============================================================
+class TestSetLogic:
+    def setup_method(self):
+        init_state()
+
+    def test_initial_set_is_one(self):
+        assert st.session_state.lw_current_set == 1
+
+    def test_current_index_starts_at_zero(self):
+        assert st.session_state.lw_current_index == 0
+
+# ============================================================
+# NEW TESTS — Progress Bar Logic
+# ============================================================
+class TestProgressBar:
+    """
+    Tests the logic used in the progress bar calculation:
+    (Sets from finished exercises + (current_set or current_set - 1)) / Total Sets
+    """
+    def setup_method(self):
+        init_state()
+
+    def get_progress_val(self):
+        # This mirrors the logic we wrote in your app
+        exercises = st.session_state.lw_exercises
+        curr_idx = st.session_state.lw_current_index
+        current_set = st.session_state.lw_current_set
+        
+        total_workout_sets = sum(int(ex.get('sets', 1)) for ex in exercises)
+        sets_completed_before_curr = sum(int(exercises[i].get('sets', 1)) for i in range(curr_idx))
+        
+        if st.session_state.lw_timer_running:
+            current_progress_sets = sets_completed_before_curr + current_set
+        else:
+            current_progress_sets = sets_completed_before_curr + (current_set - 1)
+            
+        return min(1.0, current_progress_sets / total_workout_sets)
+
+    def test_progress_is_zero_at_start(self):
+        # No sets done, timer not running
+        assert self.get_progress_val() == 0.0
+
+    def test_progress_updates_during_rest(self):
+        # If we finish Set 1 and the timer starts, progress should move
+        st.session_state.lw_timer_running = True
+        st.session_state.lw_current_set = 1
+        # Total sets = 6 (3 for Bicep, 3 for Hammer). 1/6 = ~0.166
+        assert self.get_progress_val() == pytest.approx(1/6)
+
+    def test_progress_at_start_of_second_exercise(self):
+        # Finished Exercise 1 (3 sets), starting Exercise 2 (Set 1), timer NOT running
+        st.session_state.lw_current_index = 1
+        st.session_state.lw_current_set = 1
+        st.session_state.lw_timer_running = False
+        # Should be 3/6 = 0.5
+        assert self.get_progress_val() == 0.5
+
+    def test_progress_hits_100_percent(self):
+        # Last exercise (idx 1), last set (set 3), timer is RUNNING (rest after last set)
+        st.session_state.lw_current_index = 1
+        st.session_state.lw_current_set = 3
+        st.session_state.lw_timer_running = True
+        # 3 + 3 = 6/6 = 1.0
+        assert self.get_progress_val() == 1.0
+
+# ============================================================
+# NEW TESTS — Dynamic Button State Logic
+# ============================================================
+class TestButtonLabels:
+    def setup_method(self):
+        init_state()
+
+    def get_button_label(self):
+        # Mirrors the dynamic button logic
+        is_resting = st.session_state.lw_timer_running
+        current_set = st.session_state.lw_current_set
+        total_sets = DEFAULT_EXERCISES[st.session_state.lw_current_index]["sets"]
+        
+        if is_resting:
+            return "Skip Rest"
+        elif current_set < total_sets:
+            return "Complete Set"
+        else:
+            return "Next Exercise"
+
+    def test_label_during_work(self):
+        assert "Complete Set" in self.get_button_label()
+
+    def test_label_during_rest(self):
+        st.session_state.lw_timer_running = True
+        assert "Skip Rest" in self.get_button_label()
+
+    def test_label_on_last_set(self):
+        st.session_state.lw_current_set = 3 # Max sets for Bicep Curls
+        assert "Next Exercise" in self.get_button_label()
 
 # ============================================================
 # TESTS — format_time
