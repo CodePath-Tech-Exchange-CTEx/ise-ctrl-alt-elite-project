@@ -5,12 +5,17 @@ import uuid
 from datetime import datetime
 from google.api_core import exceptions
 
-# Create the credentials object from Streamlit secrets
-info = st.secrets["connections"]["gcp"]
-creds = service_account.Credentials.from_service_account_info(info)
-
-# Initialize the BigQuery Client
-client = bigquery.Client(credentials=creds, project="kimberly-mathieu-hu")
+try:
+    if "connections" in st.secrets and "gcp" in st.secrets["connections"]:
+        info = st.secrets["connections"]["gcp"]
+        creds = service_account.Credentials.from_service_account_info(info)
+        client = bigquery.Client(credentials=creds, project="christian-stokes-hu")
+    else:
+        # This happens in GitHub Actions
+        client = None 
+except Exception:
+    # This also happens if the file is missing entirely
+    client = None
 
 def get_workout_plan(routine_id):
     """
