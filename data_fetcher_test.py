@@ -1,17 +1,55 @@
-#############################################################################
-# data_fetcher_test.py
-#
-# This file contains tests for data_fetcher.py.
-#
-# You will write these tests in Unit 3.
-#############################################################################
-import unittest
+import streamlit as st
+from data_fetcher import get_workout_plan, save_finished_workout
+from datetime import datetime
 
-class TestDataFetcher(unittest.TestCase):
+def run_database_tests():
+    print("\n" + "="*30)
+    print("🚀 STARTING BACKEND TESTS")
+    print("="*30)
 
-    def test_foo(self):
-        """Tests foo."""
-        pass
+    # --- TEST 1: Connection & Fetching ---
+    print("\n🔍 TEST 1: Fetching 'routine_push_01'...")
+    try:
+        plan = get_workout_plan("routine_push_01")
+        
+        if len(plan) > 0:
+            print(f"✅ SUCCESS: Found {len(plan)} exercises in the database.")
+            for i, ex in enumerate(plan, 1):
+                print(f"   {i}. {ex['Name']} - {ex['Sets']} sets of {ex['Reps']}")
+        else:
+            print("⚠️  WARNING: Connected to BigQuery, but found 0 exercises.")
+            print("   Check if 'routine_push_01' exists in the Routines table.")
+            
+    except Exception as e:
+        print(f"❌ FETCH ERROR: {e}")
+
+    # --- TEST 2: Saving Data ---
+    print("\n📝 TEST 2: Simulating a saved workout...")
+    test_user = "user1"
+    test_routine = "routine_push_01"
+    start_time = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+    
+    # Mock data that looks like your exercise list
+    mock_results = [{
+        "ExerciseID": "ex_bench_01",
+        "Sets": 3,
+        "Reps": 10,
+        "WeightValue": 135,
+        "WeightUnit": "lbs"
+    }]
+
+    try:
+        success = save_finished_workout(test_user, test_routine, start_time, mock_results)
+        if success:
+            print("✅ SUCCESS: Test workout saved to 'Workouts' and 'Activity' tables.")
+        else:
+            print("❌ SAVE ERROR: Function returned False (check table names/permissions).")
+    except Exception as e:
+        print(f"❌ SAVE CRASHED: {e}")
+
+    print("\n" + "="*30)
+    print("🏁 TESTS COMPLETE")
+    print("="*30)
 
 if __name__ == "__main__":
-    unittest.main()
+    run_database_tests()

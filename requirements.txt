@@ -1,3 +1,7 @@
 streamlit
+google-cloud-bigquery
+google-cloud-storage
+pandas
+db-dtypes
 
 

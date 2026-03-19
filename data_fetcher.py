@@ -1,147 +1,118 @@
-#############################################################################
-# data_fetcher.py
-#
-# This file contains functions to fetch data needed for the app.
-#
-# You will re-write these functions in Unit 3, and are welcome to alter the
-# data returned in the meantime. We will replace this file with other data when
-# testing earlier units.
-#############################################################################
+import streamlit as st
+from google.cloud import bigquery
+from google.oauth2 import service_account
+import uuid
+from datetime import datetime
+from google.api_core import exceptions
 
-import random
+try:
+    if "connections" in st.secrets and "gcp" in st.secrets["connections"]:
+        info = st.secrets["connections"]["gcp"]
+        creds = service_account.Credentials.from_service_account_info(info)
+        client = bigquery.Client(credentials=creds, project="christian-stokes-hu")
+    else:
+        # This happens in GitHub Actions
+        client = None 
+except Exception:
+    # This also happens if the file is missing entirely
+    client = None
 
-users = {
-    'user1': {
-        'full_name': 'Remi',
-        'username': 'remi_the_rems',
-        'date_of_birth': '1990-01-01',
-        'profile_image': 'https://upload.wikimedia.org/wikipedia/commons/c/c8/Puma_shoes.jpg',
-        'friends': ['user2', 'user3', 'user4'],
-    },
-    'user2': {
-        'full_name': 'Blake',
-        'username': 'blake',
-        'date_of_birth': '1990-01-01',
-        'profile_image': 'https://upload.wikimedia.org/wikipedia/commons/c/c8/Puma_shoes.jpg',
-        'friends': ['user1'],
-    },
-    'user3': {
-        'full_name': 'Jordan',
-        'username': 'jordanjordanjordan',
-        'date_of_birth': '1990-01-01',
-        'profile_image': 'https://upload.wikimedia.org/wikipedia/commons/c/c8/Puma_shoes.jpg',
-        'friends': ['user1', 'user4'],
-    },
-    'user4': {
-        'full_name': 'Gemmy',
-        'username': 'gems',
-        'date_of_birth': '1990-01-01',
-        'profile_image': 'https://upload.wikimedia.org/wikipedia/commons/c/c8/Puma_shoes.jpg',
-        'friends': ['user1', 'user3'],
-    },
-}
-
-
-def get_user_sensor_data(user_id, workout_id):
-    """Returns a list of timestampped information for a given workout.
-
-    This function currently returns random data. You will re-write it in Unit 3.
+def get_workout_plan(routine_id):
     """
-    sensor_data = []
-    sensor_types = [
-        'accelerometer',
-        'gyroscope',
-        'pressure',
-        'temperature',
-        'heart_rate',
-    ]
-    for index in range(random.randint(5, 100)):
-        random_minute = str(random.randint(0, 59))
-        if len(random_minute) == 1:
-            random_minute = '0' + random_minute
-        timestamp = '2024-01-01 00:' + random_minute + ':00'
-        data = random.random() * 100
-        sensor_type = random.choice(sensor_types)
-        sensor_data.append(
-            {'sensor_type': sensor_type, 'timestamp': timestamp, 'data': data}
-        )
-    return sensor_data
+    Fetches the full list of exercises for a specific routine.
+    Efficiency: One trip to the database to get the entire plan.
+    """
 
+    PROJECT = "christian-stokes-hu"
+    DATASET = "ISE"
+
+    query = f"""
+        SELECT 
+            e.ExerciseID, 
+            e.Name, 
+            e.MuscleGroup, 
+            e.Sets, 
+            e.Reps, 
+            e.WeightValue, 
+            e.WeightUnit, 
+            e.RestSeconds
+        FROM `christian-stokes-hu.ISE.RoutineExercises` AS re
+        JOIN `christian-stokes-hu.ISE.Exercise` AS e 
+          ON re.ExerciseID = e.ExerciseID
+        WHERE TRIM(re.RoutineID) = TRIM('{routine_id}')
+        ORDER BY re.OrderIndex ASC
+    """
+    try:
+        print(f"DEBUG: Starting BigQuery fetch for {routine_id}...") # This goes to terminal
+        query_job = client.query(query)
+        results = query_job.to_dataframe().to_dict('records')
+        
+        print(f"DEBUG: Found {len(results)} exercises.") # This goes to terminal
+        return results
+    except Exception as e:
+        print(f"!!! CRITICAL ERROR: {e}") # This forces the error to show in terminal
+        return []
+
+def save_finished_workout(user_id, routine_id, start_time, exercises_completed):
+    """
+    1. Creates a Workout session header.
+    2. Logs each exercise performance into the Activity table.
+    """
+    PROJECT = "christian-stokes-hu"
+    DATASET = "ISE"
+    
+    # Generate a unique ID for this specific workout session
+    workout_id = str(uuid.uuid4())
+    end_time = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+
+    # Step 1: Insert into Workouts Table
+    workout_header = [{
+        "WorkoutID": workout_id,
+        "UserID": user_id,
+        "RoutineID": routine_id,
+        "StartTimestamp": start_time,
+        "EndTimestamp": end_time
+    }]
+    
+    # Step 2: Prepare Activity Rows
+    activity_rows = []
+    for ex in exercises_completed:
+        activity_rows.append({
+            "ActivityID": str(uuid.uuid4()),
+            "WorkoutID": workout_id,
+            "ExerciseID": ex['ExerciseID'],
+            "SetsCompleted": ex['Sets'], # Or get from user input if you added a counter
+            "RepsCompleted": ex['Reps'],
+            "WeightValue": ex['WeightValue'],
+            "WeightUnit": ex['WeightUnit']
+        })
+
+    try:
+        # Batch insert both (Efficiency: minimal API calls)
+        client.insert_rows_json(f"{PROJECT}.{DATASET}.Workouts", workout_header)
+        errors = client.insert_rows_json(f"{PROJECT}.{DATASET}.Activity", activity_rows)
+        return errors == []
+    except Exception as e:
+        print(f"Error saving workout: {e}")
+        return False
+    
+def get_user_profile(user_id):
+    # Temporary mock data until the DB is ready
+    return {
+        "full_name": "Test User",
+        "username": "tester123",
+        "friends": ["friend1", "friend2"],
+        "profile_image": None
+    }
 
 def get_user_workouts(user_id):
-    """Returns a list of user's workouts.
-
-    This function currently returns random data. You will re-write it in Unit 3.
-    """
-    workouts = []
-    for index in range(random.randint(1, 3)):
-        random_lat_lng_1 = (
-            1 + random.randint(0, 100) / 100,
-            4 + random.randint(0, 100) / 100,
-        )
-        random_lat_lng_2 = (
-            1 + random.randint(0, 100) / 100,
-            4 + random.randint(0, 100) / 100,
-        )
-        workouts.append({
-            'workout_id': f'workout{index}',
-            'start_timestamp': '2024-01-01 00:00:00',
-            'end_timestamp': '2024-01-01 00:30:00',
-            'start_lat_lng': random_lat_lng_1,
-            'end_lat_lng': random_lat_lng_2,
-            'distance': random.randint(0, 200) / 10.0,
-            'steps': random.randint(0, 20000),
-            'calories_burned': random.randint(0, 100),
-        })
-    return workouts
-
-
-def get_user_profile(user_id):
-    """Returns information about the given user.
-
-    This function currently returns random data. You will re-write it in Unit 3.
-    """
-    if user_id not in users:
-        raise ValueError(f'User {user_id} not found.')
-    return users[user_id]
-
+    return [] # Return empty list so the page loads without crashing
 
 def get_user_posts(user_id):
-    """Returns a list of a user's posts.
+    return []
 
-    This function currently returns random data. You will re-write it in Unit 3.
-    """
-    content = random.choice([
-        'Had a great workout today!',
-        'The AI really motivated me to push myself further, I ran 10 miles!',
-    ])
-    return [{
-        'user_id': user_id,
-        'post_id': 'post1',
-        'timestamp': '2024-01-01 00:00:00',
-        'content': content,
-        'image': 'image_url',
-    }]
-
+def get_user_sensor_data(user_id):
+    return []
 
 def get_genai_advice(user_id):
-    """Returns the most recent advice from the genai model.
-
-    This function currently returns random data. You will re-write it in Unit 3.
-    """
-    advice = random.choice([
-        'Your heart rate indicates you can push yourself further. You got this!',
-        "You're doing great! Keep up the good work.",
-        'You worked hard yesterday, take it easy today.',
-        'You have burned 100 calories so far today!',
-    ])
-    image = random.choice([
-        'https://plus.unsplash.com/premium_photo-1669048780129-051d670fa2d1?q=80&w=3870&auto=format&fit=crop&ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D',
-        None,
-    ])
-    return {
-        'advice_id': 'advice1',
-        'timestamp': '2024-01-01 00:00:00',
-        'content': advice,
-        'image': image,
-    }
+    return None
