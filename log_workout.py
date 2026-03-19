@@ -180,8 +180,17 @@ def render_log_workout():
         with st.spinner("Fetching routine..."):
             db_exercises = get_workout_plan(selected_routine_id)
             if db_exercises:
+                # 1. Load the new exercises
                 st.session_state.lw_exercises = db_exercises
-                st.session_state.lw_current_index = 0
+                
+                # --- NEW: RESET PROGRESS TRACKERS ---
+                st.session_state.lw_current_index = 0   # Move back to first exercise
+                st.session_state.lw_current_set = 1     # Move back to first set
+                st.session_state.lw_timer_running = False # Kill any active timer
+                st.session_state.lw_timer_remaining = 0  # Zero out the clock
+                st.session_state.lw_custom_rest = None   # Clear custom rest settings
+                # -------------------------------------
+
                 st.session_state.lw_start_time = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
                 st.success(f"Loaded {len(db_exercises)} exercises!")
                 st.rerun()
@@ -189,18 +198,19 @@ def render_log_workout():
                 st.error(f"Routine ID '{selected_routine_id}' not found or has no exercises.")
 
     # ============================================================
-    # SESSION STATE INITIALIZATION
+    # SESSION STATE INITIALIZATION (UPDATED)
     # ============================================================
+    # --- SESSION STATE INITIALIZATION ---
     if "lw_exercises" not in st.session_state:
         st.session_state.lw_exercises = []
     if "lw_current_index" not in st.session_state:
         st.session_state.lw_current_index = 0
+    if "lw_current_set" not in st.session_state:
+        st.session_state.lw_current_set = 1 
     if "lw_start_time" not in st.session_state:
         st.session_state.lw_start_time = None
     if "lw_timer_running" not in st.session_state:
         st.session_state.lw_timer_running = False
-    if "lw_custom_rest" not in st.session_state:
-        st.session_state.lw_custom_rest = None
     if "lw_timer_remaining" not in st.session_state:
         st.session_state.lw_timer_remaining = 0
 
@@ -215,108 +225,138 @@ def render_log_workout():
         exercises = st.session_state.lw_exercises
         if not exercises:
             st.info("Please select a routine above and click 'Load Workout' to begin.")
-            return # Exit early if nothing is loaded
+            return 
 
-        curr_idx = st.session_state.lw_current_index
+       # ============================================================
+        # 1. DEFINE VARIABLES FIRST (To avoid 'not defined' errors)
+        # ============================================================
+        curr_idx = st.session_state.lw_current_index # Define this first!
         current_ex = exercises[curr_idx]
+        current_set = st.session_state.lw_current_set
+        total_sets = int(current_ex.get('Sets', 1))
         next_ex = exercises[curr_idx + 1] if curr_idx + 1 < len(exercises) else None
+
+        # ============================================================
+        # 2. CALCULATE OVERALL PROGRESS BAR
+        # ============================================================
+        # Total sets in the entire workout
+        total_workout_sets = sum(int(ex.get('Sets', 1)) for ex in exercises)
+        
+        # Sets from exercises you've already finished completely
+        sets_completed_before_curr = sum(int(exercises[i].get('Sets', 1)) for i in range(curr_idx))
+        
+        # Logic: If timer is running, the current set is "done" (we are resting)
+        if st.session_state.lw_timer_running:
+            current_progress_sets = sets_completed_before_curr + current_set
+        else:
+            current_progress_sets = sets_completed_before_curr + (current_set - 1)
+
+        # Calculate final percentage
+        progress_val = min(1.0, current_progress_sets / total_workout_sets)
+        
+        # Display the Bar
+        st.progress(progress_val) 
+        st.markdown(f'<p style="font-size:10px; text-align:right; color:#999; margin-top:-10px;">PROGRESS: {int(progress_val*100)}%</p>', unsafe_allow_html=True)
 
         # --- TIMER LOGIC ---
         rest_period = get_rest_seconds()
-
         if st.session_state.lw_timer_running:
-            # How much time has passed since we hit 'Start'
             elapsed = time.time() - st.session_state.lw_timer_start
             remaining = max(0, rest_period - elapsed)
-            
-            # Auto-stop when it hits zero
             if remaining <= 0:
                 st.session_state.lw_timer_running = False
                 st.session_state.lw_timer_remaining = 0
                 st.toast("Rest Over! Get to work! 🏋️")
         else:
-            # If paused, show the saved remaining time; otherwise, show the full rest period
-            if st.session_state.lw_timer_remaining is not None and st.session_state.lw_timer_remaining > 0:
-                remaining = st.session_state.lw_timer_remaining
-            else:
-                remaining = rest_period
+            remaining = st.session_state.lw_timer_remaining if st.session_state.lw_timer_remaining > 0 else 0
 
+        # --- UI TIMER ---
+        timer_label = "REST" if st.session_state.lw_timer_running else f"SET {current_set}/{total_sets}"
         st.markdown(f"""
         <div class="timer-wrapper">
             <div class="timer-circle">
-                <span class="timer-digits">{format_time(remaining)}</span>
-                <span class="timer-label">{"REST" if remaining > 0 else "GO!"}</span>
+                <span class="timer-digits">{format_time(remaining) if st.session_state.lw_timer_running else "GO!"}</span>
+                <span class="timer-label">{timer_label}</span>
             </div>
         </div>
         """, unsafe_allow_html=True)
 
-        # Timer Controls
-        if not st.session_state.lw_timer_running:
-            if st.button("▶ Start Rest Timer", use_container_width=True):
-                # We set the 'Start Time' to now, minus any time already 'spent' 
-                # (this handles resuming from a pause)
-                time_already_spent = rest_period - remaining
-                st.session_state.lw_timer_start = time.time() - time_already_spent
-                
-                st.session_state.lw_timer_running = True
-                st.rerun()
-
-        st.markdown("---")
-
-        # ============================================================
-        # 2. UPDATED SAVE LOGIC
-        # ============================================================
+        # --- ACTION BUTTONS ---
         col_finish, col_next = st.columns(2)
-        
         with col_finish:
             if st.button("🏁 Finish & Save", use_container_width=True, key="lw_finish"):
                 with st.spinner("Saving to BigQuery..."):
                     # user_id should come from your login session, using "user1" as placeholder
                     success = save_finished_workout(
-                        user_id="user1", 
-                        routine_id=selected_routine_id, 
+                        user_id="user1",
+                        routine_id=selected_routine_id,
                         start_time=st.session_state.lw_start_time,
                         exercises_completed=st.session_state.lw_exercises
                     )
+
                     if success:
                         st.balloons()
                         st.success("Workout saved!")
                         st.session_state.lw_exercises = []
                         st.session_state.lw_start_time = None
                         st.rerun()
+                pass
 
         with col_next:
-            if st.button("▶ Next Set", use_container_width=True, type="primary", key="btn_next_set"):
-                # 1. Check if there are more exercises left
-                if st.session_state.lw_current_index + 1 < len(st.session_state.lw_exercises):
-                    
-                    # 2. Kill the timer immediately so it doesn't 'pull' us back
+            # --- 1. DETERMINE BUTTON STATE ---
+            is_resting = st.session_state.lw_timer_running
+            has_more_sets = current_set < total_sets
+            has_more_exercises = curr_idx + 1 < len(exercises)
+
+            # --- 2. SET DYNAMIC LABEL ---
+            if is_resting:
+                button_label = "⏭ Skip Rest / Start Set"
+                button_type = "secondary"
+            elif has_more_sets:
+                button_label = f"✅ Complete Set {current_set}"
+                button_type = "primary"
+            else:
+                button_label = "⏭ Next Exercise"
+                button_type = "primary"
+
+            # --- 3. DYNAMIC BUTTON CLICK LOGIC ---
+            if st.button(button_label, use_container_width=True, type=button_type, key="btn_dynamic_action"):
+                
+                if is_resting:
+                    # ACTION: User clicked "Skip Rest"
                     st.session_state.lw_timer_running = False
                     st.session_state.lw_timer_remaining = 0
-                    
-                    # 3. Increment the index
-                    st.session_state.lw_current_index += 1
-                    
-                    # 4. Clear any custom rest overrides
-                    st.session_state.lw_custom_rest = None
-                    
-                    # 5. Force a refresh to update the 'Current' and 'Next' cards
                     st.rerun()
+
+                elif has_more_sets:
+                    # ACTION: User finished a set, START REST
+                    st.session_state.lw_current_set += 1
+                    st.session_state.lw_timer_start = time.time()
+                    st.session_state.lw_timer_running = True
+                    st.rerun()
+
+                elif has_more_exercises:
+                    # ACTION: No more sets, GO TO NEXT EXERCISE
+                    st.session_state.lw_current_index += 1
+                    st.session_state.lw_current_set = 1
+                    st.session_state.lw_timer_running = False
+                    st.session_state.lw_timer_remaining = 0
+                    st.rerun()
+                
                 else:
-                    st.warning("No more exercises! Click 'Finish & Save'.")
+                    st.warning("Workout complete! Click Finish & Save.")
 
         st.markdown("---")
 
-        # Exercise Cards (Updated for DB Field Names)
+        # --- RESTORED: THE BOTTOM CARDS (CURRENT vs NEXT) ---
         col_curr, col_next_card = st.columns(2)
-
         with col_curr:
             st.markdown('<p class="section-label">Current</p>', unsafe_allow_html=True)
             st.markdown(f"""
             <div class="ex-card">
                 <div class="ex-card-name">{current_ex['Name']}</div>
                 <div class="ex-card-meta">
-                    {current_ex['Sets']} sets · {current_ex['Reps']} reps · {current_ex['WeightValue']} {current_ex['WeightUnit']}
+                    Set {current_set} of {total_sets} · {current_ex['Reps']} reps · {current_ex['WeightValue']} {current_ex['WeightUnit']}
                 </div>
                 <span class="tag">{rest_source_label()}</span>
             </div>
@@ -335,7 +375,6 @@ def render_log_workout():
                 """, unsafe_allow_html=True)
             else:
                 st.markdown('<div class="ex-card" style="opacity:0.4"><div class="ex-card-name">Finish Line!</div></div>', unsafe_allow_html=True)
-
 
     # ============================================================
     # TAB 2 — MANAGE EXERCISES
