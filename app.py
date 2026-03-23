@@ -4,20 +4,11 @@
 #############################################################################
 
 import streamlit as st
+
+st.set_page_config(page_title="SDS Workout Tracker", layout="wide")
+
 import routines_logic as logic
 from routines_ui import render_routines_page
-from log_workout import render_log_workout
-
-from data_fetcher import (
-    get_workout_plan,
-    save_finished_workout,
-    get_user_profile,      # Add this
-    get_user_workouts,     # Add this
-    get_user_posts,        # Add this
-    get_genai_advice,      # Add this
-    get_user_sensor_data   # Add this (if used in render_workouts)
-)
-
 from modules import (
     display_my_custom_component,
     display_post,
@@ -25,159 +16,206 @@ from modules import (
     display_activity_summary,
     display_recent_workouts,
     display_days_active_calendar,
-
 )
 from data_fetcher import (
-    get_workout_plan,
-    save_finished_workout
+    get_user_posts,
+    get_genai_advice,
+    get_user_profile,
+    get_user_sensor_data,
+    get_user_workouts,
 )
-
 from routines_logic import RoutinesState
 
 if "routines_state" not in st.session_state:
     st.session_state.routines_state = RoutinesState()
 
-
-import navigation_module as nav  # the new module we just added
+import navigation_module as nav
 
 userId = "user1"
 
 
 # ---------------- Page renderers ----------------
-# each function below is a self-contained renderer for one nav tab
-
-import routines_logic as logic
-
-def render_routines():
-    st.header("Workout Routines")
-    state = st.session_state.routines_state
-
-    # --- UI to Create a New Routine ---
-    with st.expander("➕ Create New Routine"):
-        new_name = st.text_input("Routine Name", key="new_routine_name")
-        if st.button("Save Routine"):
-            result = logic.create_routine(state, new_name)
-            if result == "created":
-                st.success(f"Created {new_name}!")
-                st.rerun()
-            elif result == "duplicate":
-                st.error("That name already exists.")
-
-    # --- List Existing Routines ---
-    if not state.routines:
-        st.info("You haven't created any routines yet.")
-    else:
-        for name in list(state.routines.keys()):
-            col1, col2 = st.columns([4, 1])
-            with col1:
-                if st.button(f"📖 {name}", key=f"open_{name}"):
-                    state.open_routine = name
-            with col2:
-                if st.button("🗑️", key=f"del_{name}"):
-                    logic.request_delete(state, name)
-
-            # Show details if this routine is open
-            if state.open_routine == name:
-                st.write(f"Exercises in **{name}**:")
-                for i, ex in enumerate(state.routines[name]):
-                    st.text(f"{i+1}. {ex.get('name')}")
-                
-                # Simple add exercise UI
-                ex_name = st.text_input("Exercise Name", key=f"ex_input_{name}")
-                if st.button("Add Exercise", key=f"add_btn_{name}"):
-                    logic.add_exercise(state, name, {"name": ex_name})
-                    st.rerun()
 
 def render_home():
-    """Render the Home tab content."""
-    st.title("Welcome to SDS!")
+    """Render the Home/Dashboard tab — centered, polished design."""
+    import datetime as dt
 
-    # Quick welcome + custom component demo
-    value = st.text_input("Enter your name", "")
-    display_my_custom_component(value)
+    today = dt.date.today()
+    week_start = today - dt.timedelta(days=today.weekday())
 
-    # Profile summary in a smaller area
-    try:
-        profile = get_user_profile(userId)
-    except Exception as e:
-        st.error(f"Could not load profile: {e}")
-        profile = {}
+    st.markdown("""
+    <style>
+    @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;600;700;800&display=swap');
+    .dash-wrap { max-width: 680px; margin: 0 auto; padding: 0 8px; }
+    .dash-header { font-family:'DM Sans',sans-serif; font-size:32px; font-weight:800; letter-spacing:-1px; margin:0; color:#111; }
+    .dash-week { font-family:'DM Mono',monospace; font-size:11px; letter-spacing:0.2em; color:#aaa; text-transform:uppercase; margin-top:4px; }
+    .section-title { font-family:'DM Mono',monospace; font-size:10px; letter-spacing:0.25em; text-transform:uppercase; color:#aaa; margin:20px 0 10px 0; }
+    .day-pill-row { display:flex; gap:10px; justify-content:center; margin:0 0 8px 0; }
+    .day-pill { display:flex; flex-direction:column; align-items:center; justify-content:center; flex:1; max-width:72px; height:68px; border-radius:14px; background:#f5f5f5; border:1.5px solid #e8e8e8; gap:2px; }
+    .day-pill.active { background:#111; border-color:#111; }
+    .day-pill.today:not(.active) { border:2px solid #111; }
+    .day-name { font-family:'DM Mono',monospace; font-size:10px; color:#bbb; text-transform:uppercase; }
+    .day-pill.active .day-name { color:#ffffff99; }
+    .day-date { font-family:'DM Mono',monospace; font-size:9px; color:#ccc; }
+    .day-pill.active .day-date { color:#ffffff66; }
+    .day-check { font-size:18px; line-height:1; color:#111; }
+    .day-pill.active .day-check { color:#fff; }
+    .day-dot { width:6px; height:6px; border-radius:50%; background:#ddd; }
+    .day-pill.today:not(.active) .day-dot { background:#111; }
+    .workout-card { background:#f5f5f5; border-radius:16px; padding:22px 24px; border:1.5px solid #e8e8e8; }
+    .workout-card-name { font-family:'DM Mono',monospace; font-size:10px; letter-spacing:0.2em; text-transform:uppercase; color:#aaa; margin-bottom:6px; }
+    .workout-card-title { font-family:'DM Sans',sans-serif; font-size:22px; font-weight:700; margin-bottom:14px; color:#111; }
+    .exercise-row { font-family:'DM Mono',monospace; font-size:13px; color:#555; padding:8px 0; border-bottom:1px solid #ebebeb; display:flex; justify-content:space-between; }
+    .exercise-row:last-child { border-bottom:none; }
+    .exercise-meta { color:#aaa; font-size:11px; }
+    .side-card { background:#f5f5f5; border-radius:16px; padding:20px 22px; border:1.5px solid #e8e8e8; }
+    .side-card-label { font-family:'DM Mono',monospace; font-size:9px; letter-spacing:0.2em; text-transform:uppercase; color:#aaa; margin-bottom:8px; }
+    .side-card-value { font-family:'DM Sans',sans-serif; font-size:20px; font-weight:700; color:#111; }
+    .side-card-sub { font-family:'DM Mono',monospace; font-size:11px; color:#aaa; margin-top:4px; }
+    .cards-row { display:flex; gap:14px; margin-top:20px; }
+    .cards-row .side-card { flex:1; }
+    </style>
+    """, unsafe_allow_html=True)
 
-    col1, col2 = st.columns([1, 3])
-    with col1:
-        if profile.get("profile_image"):
-            st.image(profile.get("profile_image"), width=120)
-    with col2:
-        st.markdown(f"**{profile.get('full_name', 'Unknown')}**")
-        st.write(f"@{profile.get('username', '')}")
-        st.write(f"Friends: {len(profile.get('friends', []))}")
+    # ── Centered wrapper open ──
+    st.markdown('<div class="dash-wrap">', unsafe_allow_html=True)
 
-    st.markdown("---")
-    st.write("This is a short overview. Use the tabs above to navigate to Posts, "
-             "Workouts, Advice and Profile pages.")
+    # ── Header ──
+    st.markdown(f"""
+    <p class="dash-header">WORKOUTS</p>
+    <p class="dash-week">Week of {week_start.strftime("%B %d, %Y")}</p>
+    """, unsafe_allow_html=True)
 
+    # ── 7-Day Glance ──
+    st.markdown('<p class="section-title">Days Active</p>', unsafe_allow_html=True)
 
-def render_posts():
-    """Render the Posts tab content."""
-    st.header("Posts")
-    try:
-        profile = get_user_profile(userId)
-    except Exception as e:
-        st.error(f"Profile load failed: {e}")
-        profile = {}
-
-    try:
-        posts = get_user_posts(userId)
-    except Exception as e:
-        st.error(f"Failed to load posts: {e}")
-        posts = []
-
-    if not posts:
-        st.info("No posts yet.")
-        return
-
-    for p in posts:
-        display_post(
-            username=profile.get("username", p.get("user_id")),
-            user_image=profile.get("profile_image"),
-            timestamp=p.get("timestamp"),
-            content=p.get("content"),
-            post_image=p.get("image") if p.get("image") != "image_url" else None,
-        )
-
-
-def render_workouts():
-    """Render the Workouts tab content."""
-    st.header("Workouts")
     try:
         workouts = get_user_workouts(userId)
-    except Exception as e:
-        st.error(f"Failed to load workouts: {e}")
+    except Exception:
         workouts = []
 
-    display_activity_summary(workouts)
-    display_recent_workouts(workouts)
+    active_dates = set()
+    for w in workouts:
+        if isinstance(w, dict):
+            for k in ("date", "start_timestamp", "timestamp"):
+                val = w.get(k)
+                if val:
+                    try:
+                        if isinstance(val, str):
+                            active_dates.add(dt.date.fromisoformat(val[:10]))
+                        elif isinstance(val, dt.datetime):
+                            active_dates.add(val.date())
+                        elif isinstance(val, dt.date):
+                            active_dates.add(val)
+                    except Exception:
+                        pass
+                    break
 
-    if workouts:
-        first_workout_id = workouts[0].get("workout_id")
-        if first_workout_id:
-            st.subheader("Sensor data preview (first workout)")
+    if "home_days_active:active_dates" in st.session_state:
+        active_dates |= st.session_state["home_days_active:active_dates"]
+
+    days = [today - dt.timedelta(days=i) for i in range(6, -1, -1)]
+    pills = ""
+    for d in days:
+        is_active = d in active_dates
+        is_today  = d == today
+        cls = "day-pill" + (" active" if is_active else "") + (" today" if is_today else "")
+        day_letter = ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"][d.weekday()]
+        inner = (
+            f'<span class="day-check">✓</span>' if is_active
+            else f'<span class="day-dot"></span>'
+        )
+        pills += f"""
+        <div class="{cls}">
+            {inner}
+            <span class="day-name">{day_letter}</span>
+            <span class="day-date">{d.strftime("%-m/%-d")}</span>
+        </div>"""
+
+    st.markdown(f'<div class="day-pill-row">{pills}</div>', unsafe_allow_html=True)
+
+    st.markdown("<br>", unsafe_allow_html=True)
+    st.markdown("---")
+    st.markdown("<br>", unsafe_allow_html=True)
+
+    # ── Layout: today left, PRs+tomorrow right ──
+    routine_names = {"routine1": "Back & Biceps", "routine2": "Leg Day", "routine3": "Chest Day"}
+    day_map       = {0: "routine1", 2: "routine2", 4: "routine3"}
+
+    col_l, col_r = st.columns([1.4, 1])
+
+    with col_l:
+        st.markdown("<p class='section-title'>Today's Workout</p>", unsafe_allow_html=True)
+        routine_id = day_map.get(today.weekday())
+        if routine_id:
             try:
-                sensor_data = get_user_sensor_data(userId, first_workout_id)
-                st.write(f"Showing {len(sensor_data)} sensor points.")
-                if sensor_data:
-                    st.table(sensor_data[:5])
-            except Exception as e:
-                st.error(f"Failed to load sensor data: {e}")
+                from data_fetcher import get_workout_plan
+                exercises = get_workout_plan(routine_id)
+            except Exception:
+                exercises = []
+            rname = routine_names.get(routine_id, "Workout")
+            ex_rows = "".join([
+                f"""<div class="exercise-row">
+                    <span>{ex.get("Name", ex.get("name",""))}</span>
+                    <span class="exercise-meta">{ex.get("Sets", ex.get("sets",""))}×{ex.get("Reps", ex.get("reps",""))} reps</span>
+                </div>"""
+                for ex in exercises
+            ]) if exercises else '<div class="exercise-row" style="color:#bbb">No exercises found</div>'
+            st.markdown(f"""
+            <div class="workout-card">
+                <div class="workout-card-name">Today</div>
+                <div class="workout-card-title">{rname}</div>
+                {ex_rows}
+            </div>""", unsafe_allow_html=True)
+        else:
+            st.markdown("""
+            <div class="workout-card">
+                <div class="workout-card-name">Today</div>
+                <div class="workout-card-title">Rest Day 🛋️</div>
+                <div class="exercise-row" style="color:#bbb">Recover and recharge.</div>
+            </div>""", unsafe_allow_html=True)
+
+    with col_r:
+        # PRs
+        st.markdown('<p class="section-title">PRs</p>', unsafe_allow_html=True)
+        st.markdown("""
+        <div class="side-card" style="margin-bottom:14px">
+            <div class="side-card-label">Personal Records</div>
+            <div class="side-card-sub">Log workouts to<br>start tracking PRs</div>
+        </div>""", unsafe_allow_html=True)
+
+        # Tomorrow
+        st.markdown('<p class="section-title">Tomorrow</p>', unsafe_allow_html=True)
+        tomorrow   = today + dt.timedelta(days=1)
+        tmr_routine = day_map.get(tomorrow.weekday())
+        tmr_name   = routine_names.get(tmr_routine, "Rest Day 🛋️") if tmr_routine else "Rest Day 🛋️"
+        st.markdown(f"""
+        <div class="side-card">
+            <div class="side-card-label">Up Next</div>
+            <div class="side-card-value">{tmr_name}</div>
+        </div>""", unsafe_allow_html=True)
+
+    st.markdown("</div>", unsafe_allow_html=True)
 
 
-def render_advice():
-    """Render the Advice tab content."""
-    st.header("GenAI Advice")
+def render_log_workout():
+    """Render the Log Workout tab."""
+    from log_workout import render_log_workout_page
+    render_log_workout_page()
+
+
+def render_routines():
+    """Render the Routines tab."""
+    render_routines_page()
+
+
+def render_recommendations():
+    """Render the Recommendations tab."""
+    st.header("Recommendations")
     try:
         advice = get_genai_advice(userId)
     except Exception as e:
-        st.error(f"Failed to load GenAI advice: {e}")
+        st.error(f"Failed to load recommendations: {e}")
         advice = None
 
     if isinstance(advice, dict):
@@ -187,82 +225,29 @@ def render_advice():
             image=advice.get("image"),
         )
     else:
-        st.info("No advice available.")
+        st.info("No recommendations available.")
 
 
-def render_profile():
-    """Render the Profile tab content."""
-    st.header("Profile")
-    try:
-        profile = get_user_profile(userId)
-    except Exception as e:
-        st.error(f"Failed to load profile: {e}")
-        profile = {}
-
-    if profile:
-        if profile.get("profile_image"):
-            st.image(profile.get("profile_image"), width=180)
-        st.markdown(f"## {profile.get('full_name', '')}")
-        st.write(f"**Username:** @{profile.get('username', '')}")
-        st.write(f"**Date of birth:** {profile.get('date_of_birth', 'N/A')}")
-        st.write(f"**Friends:** {', '.join(profile.get('friends', []))}")
-    else:
-        st.info("No profile available.")
-def render_days_active():
-    """Render the Days Active tab content."""
-    st.header("Days Active")
-
-    try:
-        workouts = get_user_workouts(userId)
-    except Exception as e:
-        st.error(f"Failed to load workouts: {e}")
-        workouts = []
-
-    # Uses workouts to seed active days + show streaks
-    display_days_active_calendar(
-        workouts_list=workouts,
-        key="days_active_tab",
-        week_start_label="Mon",   # or "Sun"
-        highlight_mode="today",   # or "focus"
-        show_controls=True,
-        show_metrics=True,
-        show_quick_actions=True,
-    )
+def render_milestones():
+    """Render the Milestones tab."""
+    st.header("🏆 Milestones")
+    st.info("Milestones page coming soon.")
 
 
 # ---------------- Application entry ----------------
 
 def main():
     """Wire navigation to the per-page renderers with navigation_module."""
-    st.set_page_config(page_title="SDS Demo", layout="wide")
-    st.markdown("""
-    <style>
-    /* Force the Tab text color to be dark/visible */
-    button[data-baseweb="tab"] p {
-        color: #31333F !important; /* This is Streamlit's default dark text color */
-        font-weight: 600;
-    }
+    
 
-    /* Optional: Change the color of the active (selected) tab */
-    button[aria-selected="true"] p {
-        color: #FF4B4B !important; /* A nice red/orange to show it's active */
-    }
-    </style>
-""", unsafe_allow_html=True)
-
-    # Build mapping: nav label -> renderer function
     mapping = {
-        "Home": render_home,
-        "Routines": render_routines_page,  # <--- ADD THIS LINE
-        "Posts": render_posts,
-        "Log Workout": render_log_workout,
-        "Workouts": render_workouts,
-        "Advice": render_advice,
-        "Days Active": render_days_active, 
-        "Profile": render_profile,
+        "Home":            render_home,
+        "Log Workout":     render_log_workout,
+        "Routines":        render_routines,
+        "Recommendations": render_recommendations,
+        "Milestones":      render_milestones,
     }
 
-    # Let the navigation module render tabs and call our renderers
     nav.render_navigation(mapping)
 
 

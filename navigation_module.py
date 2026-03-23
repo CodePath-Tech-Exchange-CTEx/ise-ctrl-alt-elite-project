@@ -13,7 +13,7 @@ from typing import Dict, Callable, List
 import streamlit as st
 
 # canonical list of navigation tabs used by the app
-_NAV_OPTIONS: List[str] = ["Home", "Posts", "Log Workout", "Routines", "Workouts", "Days Active", "Advice", "Profile"]
+_NAV_OPTIONS: List[str] = ["Home", "Log Workout", "Routines", "Recommendations", "Milestones"]
 
 
 def get_nav_options() -> List[str]:
@@ -49,14 +49,11 @@ def render_navigation(mapping: Dict[str, Callable], default: str = None) -> None
     NOTE: This function performs Streamlit UI actions and must be called from the
     main Streamlit app runtime.
     """
-    # Validate early — this raises for bad mappings (pure check)
     validate_mapping(mapping)
 
     labels = get_nav_options()
-    # create tabs at the top of the page
     tabs = st.tabs(labels)
 
-    # iterate label/tab pairs and run the corresponding renderer if provided
     for label, tab in zip(labels, tabs):
         with tab:
             renderer = mapping.get(label)
@@ -66,5 +63,4 @@ def render_navigation(mapping: Dict[str, Callable], default: str = None) -> None
                 except Exception as e:
                     st.error(f"Error rendering '{label}': {e}")
             else:
-                # Default placeholder if user didn't provide a renderer for this label
                 st.write(f"No content available for **{label}** yet.")
