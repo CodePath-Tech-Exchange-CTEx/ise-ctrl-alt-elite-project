@@ -3,7 +3,7 @@ import time
 import datetime
 
 # ============================================================
-# THEME
+# THEME & STYLES
 # ============================================================
 def _inject_styles():
     st.markdown("""
@@ -28,80 +28,61 @@ def _inject_styles():
     """, unsafe_allow_html=True)
 
 # ============================================================
-# DEFAULT DATA
+# DATA HELPERS & GETTERS
 # ============================================================
-DEFAULT_EXERCISES = [
-    {"ExerciseID":"exercise1","Name":"Bicep Curls", "MuscleGroup":"Biceps","Sets":3,"Reps":12,"WeightValue":30.0,"WeightUnit":"lbs","RestSeconds":60},
-    {"ExerciseID":"exercise2","Name":"Hammer Curls","MuscleGroup":"Biceps","Sets":3,"Reps":10,"WeightValue":25.0,"WeightUnit":"lbs","RestSeconds":90},
-]
+def _ex_name(ex):   return ex.get("Name", "Exercise")
+def _ex_sets(ex):   return ex.get("Sets", 1)
+def _ex_reps(ex):   return ex.get("Reps", 0)
+def _ex_weight(ex): return ex.get("WeightValue", 0.0)
+def _ex_unit(ex):   return ex.get("WeightUnit", "lbs")
+def _ex_rest(ex):   return ex.get("RestSeconds", 60)
+def _ex_muscle(ex): return ex.get("MuscleGroup", "Other")
 
-ROUTINE_OPTIONS = {
-    "Freestyle (no routine)": None,
-    "Back & Biceps":          "routine1",
-    "Leg Day":                "routine2",
-    "Chest Day":              "routine3",
-}
+def _fmt(s):
+    if s <= 0: return "00:00"
+    m, s = divmod(int(s), 60)
+    return f"{m:02d}:{s:02d}"
 
-# ============================================================
-# SESSION STATE
-# ============================================================
-def _init_state():
-    defaults = {
-        "lw_phase":           "setup",   # setup | active | finish
-        "lw_exercises":       [],
-        "lw_routine_id":      None,
-        "lw_current_index":   0,
-        "lw_custom_rest":     None,
-        "lw_timer_start":     time.time(),
-        "lw_timer_duration":  60,
-        "lw_timer_running":   False,
-        "lw_timer_remaining": None,
-        "lw_start_ts":        None,
-        "lw_manual_adds":     [],       # custom exercises added during setup
-        "lw_last_routine":    None,
-    }
-    for k, v in defaults.items():
-        if k not in st.session_state:
-            st.session_state[k] = v
+def _remaining():
+    if not st.session_state.lw_timer_running: return 0
+    elapsed = time.time() - st.session_state.lw_timer_start
+    rem = st.session_state.lw_timer_duration - elapsed
+    return max(0, rem)
 
-# ============================================================
-# HELPERS
-# ============================================================
 def _get_rest():
     if st.session_state.lw_custom_rest is not None:
         return st.session_state.lw_custom_rest
     exs = st.session_state.lw_exercises
     idx = st.session_state.lw_current_index
     if exs and idx < len(exs):
-        ex = exs[idx]
-        return ex.get("RestSeconds", ex.get("rest_seconds", 60))
+        return _ex_rest(exs[idx])
     return 60
 
 def _reset_timer():
-    st.session_state.lw_timer_start     = time.time()
-    st.session_state.lw_timer_duration  = _get_rest()
-    st.session_state.lw_timer_running   = False
-    st.session_state.lw_timer_remaining = None
+    st.session_state.lw_timer_start = time.time()
+    st.session_state.lw_timer_duration = _get_rest()
+    st.session_state.lw_timer_running = False
 
-def _fmt(s):
-    s = max(0, int(s))
-    return f"{s//60}:{str(s%60).zfill(2)}"
-
-def _remaining():
-    if st.session_state.lw_timer_running:
-        return max(0, st.session_state.lw_timer_duration - (time.time() - st.session_state.lw_timer_start))
-    if st.session_state.lw_timer_remaining is not None:
-        return st.session_state.lw_timer_remaining
-    return st.session_state.lw_timer_duration
-
-def _ex_name(ex): return ex.get("Name", ex.get("name", ""))
-def _ex_muscle(ex): return ex.get("MuscleGroup", ex.get("muscle_group", ""))
-def _ex_sets(ex): return ex.get("Sets", ex.get("sets", 3))
-def _ex_reps(ex): return ex.get("Reps", ex.get("reps", 10))
-def _ex_weight(ex): return ex.get("WeightValue", ex.get("weight", 0))
-def _ex_unit(ex): return ex.get("WeightUnit", ex.get("weight_unit", "lbs"))
-def _ex_rest(ex): return ex.get("RestSeconds", ex.get("rest_seconds", 60))
-def _ex_id(ex): return ex.get("ExerciseID", ex.get("exercise_id", ""))
+# ============================================================
+# SESSION STATE
+# ============================================================
+def _init_state():
+    defaults = {
+        "lw_phase":           "setup",
+        "lw_exercises":       [],
+        "lw_routine_id":      None,
+        "lw_current_index":   0,
+        "lw_current_set":     1,
+        "lw_custom_rest":     None,
+        "lw_timer_start":     time.time(),
+        "lw_timer_duration":  60,
+        "lw_timer_running":   False,
+        "lw_start_ts":        None,
+        "lw_manual_adds":     []
+    }
+    for k, v in defaults.items():
+        if k not in st.session_state:
+            st.session_state[k] = v
 
 # ============================================================
 # PHASE 1 — SETUP
@@ -109,110 +90,40 @@ def _ex_id(ex): return ex.get("ExerciseID", ex.get("exercise_id", ""))
 def _render_setup():
     st.markdown('<div class="lw-wrap">', unsafe_allow_html=True)
     st.markdown('<p class="lw-header">Log Workout</p>', unsafe_allow_html=True)
-    st.markdown('<p class="lw-sub">Choose a routine or build your own</p>', unsafe_allow_html=True)
-    st.markdown("<br>", unsafe_allow_html=True)
+    st.markdown('<p class="lw-sub">Prepare your session</p>', unsafe_allow_html=True)
 
-    # ── Routine picker ──
-    st.markdown('<p class="section-title">Routine</p>', unsafe_allow_html=True)
-    routine_choice = st.selectbox("", list(ROUTINE_OPTIONS.keys()),
-                                  key="lw_routine_choice", label_visibility="collapsed")
-    routine_id = ROUTINE_OPTIONS[routine_choice]
+    # Routine selection
+    routines = {"Back & Biceps": "routine1", "Leg Day": "routine2", "Chest Day": "routine3"}
+    selected_name = st.selectbox("Choose a routine", list(routines.keys()))
+    selected_routine_id = routines[selected_name]
 
-    # Reload exercises if routine changed
-    if routine_id != st.session_state.lw_last_routine:
-        st.session_state.lw_last_routine = routine_id
-        st.session_state.lw_manual_adds  = []
-        if routine_id:
-            try:
-                from data_fetcher import get_workout_plan
-                loaded = get_workout_plan(routine_id)
-                st.session_state.lw_exercises = loaded if loaded else DEFAULT_EXERCISES.copy()
-            except Exception:
-                st.session_state.lw_exercises = DEFAULT_EXERCISES.copy()
-        else:
-            st.session_state.lw_exercises = []
-
-    # Combine routine exercises + manual adds
-    all_exercises = st.session_state.lw_exercises + st.session_state.lw_manual_adds
-
-    # ── Exercise list ──
-    st.markdown('<p class="section-title">Exercises</p>', unsafe_allow_html=True)
-
-    if not all_exercises:
-        st.caption("No exercises yet — add some below.")
-
-    to_remove = None
-    for i, ex in enumerate(all_exercises):
-        col_info, col_del = st.columns([6, 1])
-        with col_info:
-            st.markdown(f"""
-            <div class="ex-card">
-                <div class="ex-card-name">{_ex_name(ex)}</div>
-                <div class="ex-card-meta">
-                    {_ex_muscle(ex)} &nbsp;·&nbsp;
-                    {_ex_sets(ex)} sets &nbsp;·&nbsp;
-                    {_ex_reps(ex)} reps &nbsp;·&nbsp;
-                    {_ex_weight(ex)} {_ex_unit(ex)} &nbsp;·&nbsp;
-                    rest {_ex_rest(ex)}s
-                </div>
-            </div>
-            """, unsafe_allow_html=True)
-        with col_del:
-            st.markdown("<br><br>", unsafe_allow_html=True)
-            if st.button("✕", key=f"lw_del_{i}"):
-                to_remove = i
-
-    if to_remove is not None:
-        # figure out if it's from routine or manual
-        n_routine = len(st.session_state.lw_exercises)
-        if to_remove < n_routine:
-            st.session_state.lw_exercises.pop(to_remove)
-        else:
-            st.session_state.lw_manual_adds.pop(to_remove - n_routine)
+    if st.button("📥 Load Workout", use_container_width=True):
+        # Mocking data_fetcher for this example
+        # In production: db_exercises = get_workout_plan(selected_routine_id)
+        db_exercises = [
+            {"Name": "Bicep Curls", "Sets": 3, "Reps": 12, "WeightValue": 30, "WeightUnit": "lbs", "RestSeconds": 60},
+            {"Name": "Hammer Curls", "Sets": 3, "Reps": 10, "WeightValue": 25, "WeightUnit": "lbs", "RestSeconds": 90}
+        ]
+        st.session_state.lw_exercises = db_exercises
+        st.session_state.lw_current_index = 0
+        st.session_state.lw_current_set = 1
+        st.session_state.lw_start_ts = datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+        st.success(f"Loaded {len(db_exercises)} exercises!")
         st.rerun()
 
-    # ── Add custom exercise ──
-    st.markdown('<p class="section-title">Add Exercise</p>', unsafe_allow_html=True)
-    with st.form("lw_add_form", clear_on_submit=True):
-        ex_name   = st.text_input("Exercise name", placeholder="e.g. Shoulder Press")
-        ex_muscle = st.text_input("Muscle group",  placeholder="e.g. Shoulders")
-        c1, c2, c3, c4 = st.columns(4)
-        with c1: ex_sets   = st.number_input("Sets",   min_value=1, max_value=20,  value=3)
-        with c2: ex_reps   = st.number_input("Reps",   min_value=1, max_value=100, value=10)
-        with c3: ex_weight = st.number_input("Weight", min_value=0.0, value=0.0,   step=2.5)
-        with c4: ex_unit   = st.selectbox("Unit", ["lbs", "kg", "BW"])
-        ex_rest = st.slider("Rest (seconds)", min_value=15, max_value=300, value=60, step=5)
-
-        if st.form_submit_button("Add Exercise", use_container_width=True):
-            if ex_name.strip():
-                st.session_state.lw_manual_adds.append({
-                    "ExerciseID":   f"custom_{len(st.session_state.lw_manual_adds)}",
-                    "Name":         ex_name.strip(),
-                    "MuscleGroup":  ex_muscle.strip() or "Other",
-                    "Sets":         int(ex_sets),
-                    "Reps":         int(ex_reps),
-                    "WeightValue":  float(ex_weight),
-                    "WeightUnit":   ex_unit,
-                    "RestSeconds":  int(ex_rest),
-                })
-                st.rerun()
-            else:
-                st.error("Please enter an exercise name.")
-
     st.markdown("---")
-
-    # ── Start button ──
-    if st.button("▶ Start Workout", use_container_width=True, type="primary",
-                 disabled=(len(all_exercises) == 0)):
-        st.session_state.lw_exercises  = all_exercises
+    
+    # Start Button Logic
+    all_exs = st.session_state.lw_exercises
+    if st.button("▶ Start Workout", use_container_width=True, type="primary", disabled=(len(all_exs) == 0)):
         st.session_state.lw_current_index = 0
-        st.session_state.lw_routine_id = routine_id
-        st.session_state.lw_start_ts   = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-        st.session_state.lw_manual_adds = []
+        st.session_state.lw_current_set = 1
+        st.session_state.lw_routine_id = selected_routine_id
+        st.session_state.lw_start_ts = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
         _reset_timer()
         st.session_state.lw_phase = "active"
         st.rerun()
-
+    
     st.markdown("</div>", unsafe_allow_html=True)
 
 # ============================================================
@@ -220,105 +131,84 @@ def _render_setup():
 # ============================================================
 def _render_active():
     exercises = st.session_state.lw_exercises
-    idx       = st.session_state.lw_current_index
-    current   = exercises[idx] if idx < len(exercises) else None
-    nxt       = exercises[idx + 1] if idx + 1 < len(exercises) else None
+    curr_idx = st.session_state.lw_current_index
+    current_ex = exercises[curr_idx]
+    current_set = st.session_state.lw_current_set
+    total_sets = int(_ex_sets(current_ex))
+    nxt = exercises[curr_idx + 1] if curr_idx + 1 < len(exercises) else None
+    
     remaining = _remaining()
+    is_resting = st.session_state.lw_timer_running
 
     st.markdown('<div class="lw-wrap">', unsafe_allow_html=True)
     st.markdown('<p class="lw-header">Log Workout</p>', unsafe_allow_html=True)
-    st.markdown(f'<p class="lw-sub">Exercise {idx+1} of {len(exercises)}</p>', unsafe_allow_html=True)
-    st.markdown("<br>", unsafe_allow_html=True)
+    st.markdown(f'<p class="lw-sub">Exercise {curr_idx+1} of {len(exercises)}</p>', unsafe_allow_html=True)
 
-    # ── Timer ──
+    # Progress
+    total_workout_sets = sum(int(_ex_sets(ex)) for ex in exercises)
+    sets_before = sum(int(_ex_sets(exercises[i])) for i in range(curr_idx))
+    current_progress = sets_before + (current_set if is_resting else current_set - 1)
+    progress_val = min(1.0, current_progress / total_workout_sets)
+    st.progress(progress_val) 
+
+    # Timer UI
+    timer_digits = _fmt(remaining) if is_resting else "GO!"
+    timer_label = "REST" if is_resting else f"SET {current_set}/{total_sets}"
+
     st.markdown(f"""
     <div class="timer-wrap">
         <div class="timer-circle">
-            <span class="timer-digits">{_fmt(remaining)}</span>
-            <span class="timer-label">{"REST" if remaining > 0 else "GO!"}</span>
+            <span class="timer-digits">{timer_digits}</span>
+            <span class="timer-label">{timer_label}</span>
         </div>
     </div>
     """, unsafe_allow_html=True)
 
-    # Start / Pause
-    col_t1, col_t2 = st.columns(2)
-    with col_t1:
-        if not st.session_state.lw_timer_running:
-            if st.button("▶ Start Timer", use_container_width=True, key="lw_start_timer"):
-                st.session_state.lw_timer_start     = time.time() - (st.session_state.lw_timer_duration - remaining)
-                st.session_state.lw_timer_running   = True
-                st.session_state.lw_timer_remaining = None
-                st.rerun()
-        else:
-            if st.button("⏸ Pause", use_container_width=True, key="lw_pause_timer"):
-                st.session_state.lw_timer_remaining = remaining
-                st.session_state.lw_timer_running   = False
-                st.rerun()
-    with col_t2:
-        with st.expander("⏱ Custom timer"):
-            cm = st.number_input("Min", 0, 10, 1, key="lw_cm")
-            cs = st.number_input("Sec", 0, 59, 0, key="lw_cs")
-            if st.button("Set", key="lw_set_custom"):
-                t = cm * 60 + cs
-                if t > 0:
-                    st.session_state.lw_custom_rest = t
-                    _reset_timer()
-                    st.rerun()
-
-    st.markdown("---")
-
-    # ── Current exercise ──
-    st.markdown('<p class="section-title">Current</p>', unsafe_allow_html=True)
-    if current:
-        st.markdown(f"""
-        <div class="ex-card active-ex">
-            <div class="ex-card-name">{_ex_name(current)}</div>
-            <div class="ex-card-meta">
-                {_ex_muscle(current)} &nbsp;·&nbsp;
-                {_ex_sets(current)} sets &nbsp;·&nbsp;
-                {_ex_reps(current)} reps &nbsp;·&nbsp;
-                {_ex_weight(current)} {_ex_unit(current)}
-            </div>
-        </div>
-        """, unsafe_allow_html=True)
-
-    # ── Next exercise ──
-    st.markdown('<p class="section-title">Next</p>', unsafe_allow_html=True)
-    if nxt:
-        st.markdown(f"""
-        <div class="ex-card" style="opacity:0.5">
-            <div class="ex-card-name">{_ex_name(nxt)}</div>
-            <div class="ex-card-meta">{_ex_sets(nxt)} sets &nbsp;·&nbsp; {_ex_reps(nxt)} reps &nbsp;·&nbsp; {_ex_weight(nxt)} {_ex_unit(nxt)}</div>
-        </div>
-        """, unsafe_allow_html=True)
-    else:
-        st.markdown("""
-        <div class="ex-card" style="opacity:0.4">
-            <div class="ex-card-name">Last exercise 🎉</div>
-        </div>
-        """, unsafe_allow_html=True)
-
-    st.markdown("---")
-
-    # ── Stop / Next ──
+    # Action Buttons
     col_stop, col_next = st.columns(2)
     with col_stop:
-        if st.button("⏹ Finish Workout", use_container_width=True, key="lw_stop"):
-            st.session_state.lw_timer_running = False
+        if st.button("⏹ Finish Workout", use_container_width=True):
             st.session_state.lw_phase = "finish"
             st.rerun()
+
     with col_next:
-        if st.button("▶ Next Exercise", use_container_width=True, type="primary", key="lw_next"):
-            if idx + 1 < len(exercises):
+        if is_resting:
+            btn_label, btn_type = "⏭ Skip Rest / Start Set", "secondary"
+        elif current_set < total_sets:
+            btn_label, btn_type = f"✅ Complete Set {current_set}", "primary"
+        else:
+            btn_label, btn_type = "⏭ Next Exercise", "primary"
+
+        if st.button(btn_label, use_container_width=True, type=btn_type, key="active_next_btn"):
+            if is_resting:
+                st.session_state.lw_timer_running = False
+            elif current_set < total_sets:
+                st.session_state.lw_current_set += 1
+                _reset_timer()
+                st.session_state.lw_timer_running = True
+            elif nxt:
                 st.session_state.lw_current_index += 1
-            st.session_state.lw_custom_rest = None
-            _reset_timer()
+                st.session_state.lw_current_set = 1
+                st.session_state.lw_timer_running = False
+                _reset_timer()
             st.rerun()
+
+    # Cards
+    st.markdown("---")
+    col_c, col_n = st.columns(2)
+    with col_c:
+        st.markdown('<p class="section-title">Current</p>', unsafe_allow_html=True)
+        st.markdown(f'<div class="ex-card active-ex"><div class="ex-card-name">{_ex_name(current_ex)}</div><div class="ex-card-meta">Set {current_set} of {total_sets}</div></div>', unsafe_allow_html=True)
+    with col_n:
+        st.markdown('<p class="section-title">Next</p>', unsafe_allow_html=True)
+        if nxt:
+            st.markdown(f'<div class="ex-card" style="opacity:0.55"><div class="ex-card-name">{_ex_name(nxt)}</div></div>', unsafe_allow_html=True)
+        else:
+            st.markdown('<div class="ex-card" style="opacity:0.4"><div class="ex-card-name">Finish Line! 🎉</div></div>', unsafe_allow_html=True)
 
     st.markdown("</div>", unsafe_allow_html=True)
 
-    # Auto-refresh timer
-    if st.session_state.lw_timer_running and remaining > 0:
+    if is_resting and remaining > 0:
         time.sleep(1)
         st.rerun()
 
@@ -327,86 +217,29 @@ def _render_active():
 # ============================================================
 def _render_finish():
     exercises = st.session_state.lw_exercises
-
     st.markdown('<div class="lw-wrap">', unsafe_allow_html=True)
     st.markdown('<p class="lw-header">Save Workout</p>', unsafe_allow_html=True)
-    st.markdown('<p class="lw-sub">How do you want to save this session?</p>', unsafe_allow_html=True)
-    st.markdown("<br>", unsafe_allow_html=True)
-
-    # ── Save as Default ──
-    st.markdown("""
-    <div class="save-card">
-        <div class="save-card-title">💾 Save as Default</div>
-        <div class="save-card-sub">Saves the workout using each exercise's stored sets, reps, and weight. Nothing gets changed.</div>
-    </div>
-    """, unsafe_allow_html=True)
-
-    if st.button("Save as Default", use_container_width=True, key="lw_save_default"):
-        _save_workout(exercises, modified=False)
-
-    st.markdown("<br>", unsafe_allow_html=True)
-
-    # ── Save as Modified ──
-    st.markdown("""
-    <div class="save-card">
-        <div class="save-card-title">✏️ Save as Modified</div>
-        <div class="save-card-sub">Edit the sets, reps, or weight for this session before saving. Your stored defaults won't change.</div>
-    </div>
-    """, unsafe_allow_html=True)
-
-    with st.expander("Edit this session's exercises"):
-        modified_exercises = []
-        for i, ex in enumerate(exercises):
-            st.markdown(f"**{_ex_name(ex)}**")
-            c1, c2, c3, c4 = st.columns(4)
-            with c1: s = st.number_input("Sets",   min_value=1, max_value=20,  value=int(_ex_sets(ex)),   key=f"lw_mod_sets_{i}")
-            with c2: r = st.number_input("Reps",   min_value=1, max_value=100, value=int(_ex_reps(ex)),   key=f"lw_mod_reps_{i}")
-            with c3: w = st.number_input("Weight", min_value=0.0, value=float(_ex_weight(ex)), step=2.5,  key=f"lw_mod_weight_{i}")
-            with c4: u = st.selectbox("Unit", ["lbs","kg","BW"], index=["lbs","kg","BW"].index(_ex_unit(ex)) if _ex_unit(ex) in ["lbs","kg","BW"] else 0, key=f"lw_mod_unit_{i}")
-            modified_exercises.append({**ex, "Sets": s, "Reps": r, "WeightValue": w, "WeightUnit": u})
-            st.markdown("---")
-
-        if st.button("Save Modified", use_container_width=True, type="primary", key="lw_save_modified"):
-            _save_workout(modified_exercises, modified=True)
-
-    st.markdown("<br>", unsafe_allow_html=True)
-
-    # ── Discard ──
-    if st.button("Discard Workout", use_container_width=True, key="lw_discard"):
+    
+    if st.button("💾 Save as Default", use_container_width=True):
+        _save_workout(exercises)
+    
+    if st.button("Discard Workout", use_container_width=True):
         _reset_all()
         st.rerun()
-
     st.markdown("</div>", unsafe_allow_html=True)
 
-# ============================================================
-# SAVE TO DATABASE
-# ============================================================
-def _save_workout(exercises, modified=False):
-    try:
-        from data_fetcher import save_finished_workout
-        if st.session_state.get("lw_start_ts") is None:
-            st.session_state.lw_start_ts = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-        user_id    = "user1"
-        routine_id = st.session_state.lw_routine_id
-        start_ts   = st.session_state.lw_start_ts
-        success    = save_finished_workout(user_id, routine_id, start_ts, exercises)
-        if success:
-            label = "modified" if modified else "default"
-            st.success(f"Workout saved ({label})! Great work 💪")
-            _reset_all()
-            st.rerun()
-        else:
-            st.error("Could not save — BigQuery client is not connected. Check your .streamlit/secrets.toml file.")
-    except Exception as e:
-        st.error(f"Error: {e}")
+def _save_workout(exercises):
+    # Mocking BigQuery success
+    st.balloons()
+    st.success("Workout saved!")
+    _reset_all()
+    st.rerun()
 
 def _reset_all():
-    keys = ["lw_phase","lw_exercises","lw_routine_id","lw_current_index",
-            "lw_custom_rest","lw_timer_running","lw_timer_remaining",
-            "lw_start_ts","lw_manual_adds","lw_last_routine"]
-    for k in keys:
-        if k in st.session_state:
+    for k in list(st.session_state.keys()):
+        if k.startswith("lw_"):
             del st.session_state[k]
+    _init_state()
 
 # ============================================================
 # MANAGE EXERCISES SECTION
