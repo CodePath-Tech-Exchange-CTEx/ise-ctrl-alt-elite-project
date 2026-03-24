@@ -156,8 +156,7 @@ def get_user_sensor_data(user_id):
 def get_user_milestones(user_id):
     """Fetches every column from the Milestones table for this user."""
     query = f"""
-        SELECT * FROM `christian-stokes-hu.ISE.Milestones` 
-        WHERE UserID = '{user_id}'
+        SELECT * FROM `christian-stokes-hu.ISE.Milestones`
     """
     try:
         # Converting to a list of dictionaries (one for each row)
