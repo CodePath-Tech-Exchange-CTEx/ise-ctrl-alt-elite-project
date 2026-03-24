@@ -4,11 +4,9 @@
 #############################################################################
 
 import streamlit as st
-
-st.set_page_config(page_title="SDS Workout Tracker", layout="wide")
-
 import routines_logic as logic
 from routines_ui import render_routines_page
+
 from modules import (
     display_my_custom_component,
     display_post,
@@ -24,6 +22,7 @@ from data_fetcher import (
     get_user_sensor_data,
     get_user_workouts,
 )
+
 from routines_logic import RoutinesState
 
 if "routines_state" not in st.session_state:
@@ -230,15 +229,15 @@ def render_recommendations():
 
 def render_milestones():
     """Render the Milestones tab."""
-    st.header("🏆 Milestones")
-    st.info("Milestones page coming soon.")
+    from milestones_page import render_milestones_page
+    render_milestones_page()
 
 
 # ---------------- Application entry ----------------
 
 def main():
     """Wire navigation to the per-page renderers with navigation_module."""
-    
+    st.set_page_config(page_title="SDS Workout Tracker", layout="wide")
 
     mapping = {
         "Home":            render_home,
