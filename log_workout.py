@@ -1,6 +1,7 @@
 import streamlit as st
 import time
 import datetime
+from data_fetcher import get_workout_plan, save_finished_workout
 
 # ============================================================
 # THEME & STYLES
@@ -101,9 +102,25 @@ def _render_setup():
         # Mocking data_fetcher for this example
         # In production: db_exercises = get_workout_plan(selected_routine_id)
         db_exercises = [
-            {"Name": "Bicep Curls", "Sets": 3, "Reps": 12, "WeightValue": 30, "WeightUnit": "lbs", "RestSeconds": 60},
-            {"Name": "Hammer Curls", "Sets": 3, "Reps": 10, "WeightValue": 25, "WeightUnit": "lbs", "RestSeconds": 90}
-        ]
+    {
+        "ExerciseID": "exercise1",
+        "Name": "Bicep Curls",
+        "Sets": 3,
+        "Reps": 12,
+        "WeightValue": 30,
+        "WeightUnit": "lbs",
+        "RestSeconds": 60
+    },
+    {
+        "ExerciseID": "exercise2",
+        "Name": "Hammer Curls",
+        "Sets": 3,
+        "Reps": 10,
+        "WeightValue": 25,
+        "WeightUnit": "lbs",
+        "RestSeconds": 90
+    }
+]
         st.session_state.lw_exercises = db_exercises
         st.session_state.lw_current_index = 0
         st.session_state.lw_current_set = 1
@@ -229,12 +246,21 @@ def _render_finish():
     st.markdown("</div>", unsafe_allow_html=True)
 
 def _save_workout(exercises):
-    # Mocking BigQuery success
-    st.balloons()
-    st.success("Workout saved!")
+    success = save_finished_workout(
+        user_id="user1",
+        routine_id=st.session_state.lw_routine_id,
+        start_time=st.session_state.lw_start_ts,
+        exercises_completed=exercises
+    )
+
+    if success:
+        st.balloons()
+        st.success("Workout saved to database!")
+    else:
+        st.error("Failed to save workout.")
+
     _reset_all()
     st.rerun()
-
 def _reset_all():
     for k in list(st.session_state.keys()):
         if k.startswith("lw_"):
@@ -331,7 +357,8 @@ def render_log_workout_page():
     _init_state()
 
     section = st.radio(
-        "", ["🏋️ Log Workout", "📋 Manage Exercises"],
+        "Select Section", 
+        ["🏋️ Log Workout", "📋 Manage Exercises"],
         horizontal=True,
         key="lw_section",
         label_visibility="collapsed"
