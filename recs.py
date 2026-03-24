@@ -12,12 +12,12 @@ try:
     
     # 2. Initialize Vertex AI EXPLICITLY with these credentials
     vertexai.init(
-        project="christian-stokes-hu", 
+        project="kimberly-mathieu-hu", 
         location="us-central1",
         credentials=creds  # <--- CRITICAL: This stops the 503 metadata error
     )
     
-    model = GenerativeModel("gemini-1.5-flash")
+    model = GenerativeModel("gemini-2.5-flash")
 except Exception as e:
     print(f"Failed to initialize Vertex AI: {e}")
     model = None
