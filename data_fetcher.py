@@ -153,5 +153,28 @@ def get_user_posts(user_id):
 def get_user_sensor_data(user_id):
     return []
 
-def get_genai_advice(user_id):
-    return None
+def get_user_milestones(user_id):
+    """Fetches every column from the Milestones table for this user."""
+    query = f"""
+        SELECT * FROM `christian-stokes-hu.ISE.Milestones` 
+        WHERE UserID = '{user_id}'
+    """
+    try:
+        # Converting to a list of dictionaries (one for each row)
+        return client.query(query).to_dataframe().to_dict('records')
+    except Exception as e:
+        print(f"Milestone Fetch Error: {e}")
+        return []
+
+def get_user_routines_all(user_id):
+    """Fetches every column from the Routines table for this user."""
+    # Note: Using UserID filter assuming your Routines table has an Owner/UserID column
+    query = f"""
+        SELECT * FROM `christian-stokes-hu.ISE.Routines` 
+        WHERE UserID = '{user_id}'
+    """
+    try:
+        return client.query(query).to_dataframe().to_dict('records')
+    except Exception as e:
+        print(f"Routine Fetch Error: {e}")
+        return []

@@ -4,6 +4,7 @@
 #############################################################################
 
 import streamlit as st
+from recs import get_genai_advice
 
 st.set_page_config(page_title="SDS Workout Tracker", layout="wide")
 
@@ -19,10 +20,11 @@ from modules import (
 )
 from data_fetcher import (
     get_user_posts,
-    get_genai_advice,
     get_user_profile,
     get_user_sensor_data,
     get_user_workouts,
+    get_user_milestones,
+    get_user_routines_all
 )
 from routines_logic import RoutinesState
 
@@ -210,22 +212,18 @@ def render_routines():
 
 
 def render_recommendations():
-    """Render the Recommendations tab."""
-    st.header("Recommendations")
-    try:
-        advice = get_genai_advice(userId)
-    except Exception as e:
-        st.error(f"Failed to load recommendations: {e}")
-        advice = None
-
-    if isinstance(advice, dict):
-        display_genai_advice(
-            timestamp=advice.get("timestamp"),
-            content=advice.get("content"),
-            image=advice.get("image"),
-        )
-    else:
-        st.info("No recommendations available.")
+    st.header("Personalized Recommendations")
+    
+    # Assuming userId is defined globally or passed in
+    if st.button("Generate New Routine"):
+        with st.spinner("Consulting the AI trainer..."):
+            advice = get_genai_advice(userId)
+            
+            if advice:
+                st.subheader(f"Generated on {advice['timestamp']}")
+                st.markdown(advice['content'])
+            else:
+                st.error("Could not generate advice.")
 
 
 def render_milestones():
