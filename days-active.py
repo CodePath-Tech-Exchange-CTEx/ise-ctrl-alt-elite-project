@@ -1,9 +1,26 @@
-# days_active_calendar.py
 import streamlit as st
 import streamlit.components.v1 as components
 import datetime as dt
 import calendar
+from data_fetcher import get_user_workouts
 
+workouts = get_user_workouts("user1")
+
+db_active_dates = set()
+for w in workouts:
+    if "date" in w and w["date"] is not None:
+        db_active_dates.add(dt.date.fromisoformat(str(w["date"])))
+
+st.set_page_config(page_title="Days Active", layout="centered")
+st.title("Days Active")
+
+if "active_dates" not in st.session_state:
+    st.session_state.active_dates = set(db_active_dates)
+else:
+    st.session_state.active_dates |= db_active_dates
+
+active_dates: set[dt.date] = st.session_state.active_dates
+today = dt.date.today()
 # ---------- Date helpers ----------
 def start_of_week(d: dt.date, week_start: int = 0) -> dt.date:
     """Return the date for the start of the week containing d.
@@ -197,9 +214,10 @@ st.title("Days Active")
 
 # Session state: store active days
 if "active_dates" not in st.session_state:
-    today_seed = dt.date.today()
-    seed = {today_seed - dt.timedelta(days=i) for i in (0, 1, 2, 4, 7, 8, 10)}
-    st.session_state.active_dates = set(seed)
+    st.session_state.active_dates = set(db_active_dates)
+else:
+    # merge DB data with any manual toggles
+    st.session_state.active_dates |= db_active_dates
 
 active_dates: set[dt.date] = st.session_state.active_dates
 today = dt.date.today()
