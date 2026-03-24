@@ -6,8 +6,12 @@
 #
 #############################################################################
 
-import streamlit.components.v1 as components
-
+try:
+    import streamlit.components.v1 as components
+except (ImportError, ModuleNotFoundError):
+    # This allows pytest to "see" a variable named components 
+    # so it doesn't crash during the collection phase.
+    components = None
 
 def load_html_file(file_path):
     # Read an html file
