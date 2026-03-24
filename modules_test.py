@@ -7,7 +7,7 @@
 #############################################################################
 
 import unittest
-from streamlit.testing.v1 import AppTest
+# from streamlit.testing.v1 import AppTest  # Commented out or remove this line
 from modules import display_post, display_activity_summary, display_genai_advice, display_recent_workouts
 
 # Write your tests below
