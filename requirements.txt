@@ -3,5 +3,7 @@ google-cloud-bigquery
 google-cloud-storage
 pandas
 db-dtypes
+google-cloud-aiplatform
+
 
 
