@@ -246,8 +246,9 @@ def _render_finish():
     st.markdown("</div>", unsafe_allow_html=True)
 
 def _save_workout(exercises):
+    current_user = st.session_state.get("userId", "user1")
     success = save_finished_workout(
-        user_id="user1",
+        user_id=current_user,
         routine_id=st.session_state.lw_routine_id,
         start_time=st.session_state.lw_start_ts,
         exercises_completed=exercises

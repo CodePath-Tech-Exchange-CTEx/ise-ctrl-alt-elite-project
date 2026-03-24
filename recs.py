@@ -5,7 +5,7 @@ import streamlit as st
 import data_fetcher as db
 from datetime import datetime
 
-# 1. Load the credentials from your Streamlit secrets
+"""# 1. Load the credentials from your Streamlit secrets
 try:
     info = st.secrets["connections"]["gcp"]
     creds = service_account.Credentials.from_service_account_info(info)
@@ -20,10 +20,36 @@ try:
     model = GenerativeModel("gemini-2.5-flash")
 except Exception as e:
     print(f"Failed to initialize Vertex AI: {e}")
-    model = None
+    model = None"""
+def get_model():
+    """Lazily initialize the Vertex AI model to better handle missing credentials."""
+    try:
+        if "connections" in st.secrets and "gcp" in st.secrets["connections"]:
+            # Streamlit secrets act like dicts, but explicitly converting ensures compatibility
+            info = dict(st.secrets["connections"]["gcp"])
+            creds = service_account.Credentials.from_service_account_info(info)
+            
+            vertexai.init(
+                project="kimberly-mathieu-hu", 
+                location="us-central1",
+                credentials=creds
+            )
+            return GenerativeModel("gemini-2.5-flash"), None
+        else:
+            return None, "GCP credentials ('connections.gcp') are missing from Streamlit secrets."
+    except Exception as e:
+        return None, f"Failed to initialize Vertex AI: {str(e)}"
 
 def get_genai_advice(user_id):
     try:
+        model, error_msg = get_model()
+        if model is None:
+            return {
+                "timestamp": datetime.now().strftime("%Y-%m-%d %H:%M"),
+                "content": f"**Configuration Error:** Cannot generate recommendations because Vertex AI is not properly configured.\n\n*Details: {error_msg}*",
+                "image": None
+            }
+
         # 1. Grab all data from both tables
         all_milestones = db.get_user_milestones(user_id)
         all_routines = db.get_user_routines_all(user_id)
@@ -58,4 +84,9 @@ def get_genai_advice(user_id):
 
     except Exception as e:
         print(f"!!! REAL AI ERROR: {e}")
-        return None
+      #  return None
+        return {
+            "timestamp": datetime.now().strftime("%Y-%m-%d %H:%M"),
+            "content": f"**An error occurred while generating advice:** {str(e)}",
+            "image": None
+        }
