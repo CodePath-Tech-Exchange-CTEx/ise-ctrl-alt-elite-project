@@ -85,3 +85,15 @@ def start_routine(state: RoutinesState, routine_name: str) -> str:
     import streamlit as st 
     st.session_state.lw_exercises = state.routines[routine_name].copy()
     return "started"
+
+def load_routines_from_db(state: RoutinesState, user_id: str) -> None:
+    from data_fetcher import get_user_routines
+
+    routines = get_user_routines(user_id)
+    state.routines = routines if routines else {}
+
+    if state.routines:
+        if state.open_routine not in state.routines:
+            state.open_routine = next(iter(state.routines))
+    else:
+        state.open_routine = None

@@ -7,11 +7,16 @@ from routines_logic import (
     create_routine,
     add_exercise,
     remove_exercise,
-    start_routine
+    start_routine,
+    load_routines_from_db
 )
 
 def render_routines_page():
     state = st.session_state.routines_state
+    user_id = st.session_state.get("user_id", "user1")
+
+    if not state.routines:
+        load_routines_from_db(state, user_id)
 
     st.markdown('<p class="page-title">Routines</p>', unsafe_allow_html=True)
     st.caption("Create and manage structured workout routines.")

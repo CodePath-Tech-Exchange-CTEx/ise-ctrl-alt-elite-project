@@ -1,4 +1,5 @@
-import streamlit as st
+import unittest
+from data_fetcher import get_user_routines
 from data_fetcher import get_workout_plan, save_finished_workout
 from datetime import datetime
 
@@ -51,5 +52,27 @@ def run_database_tests():
     print("🏁 TESTS COMPLETE")
     print("="*30)
 
+
+class TestUserRoutines(unittest.TestCase):
+    def test_returns_dict(self):
+        result = get_user_routines("user1")
+        self.assertIsInstance(result, dict)
+
+    def test_values_are_lists(self):
+        result = get_user_routines("user1")
+        for exercises in result.values():
+            self.assertIsInstance(exercises, list)
+
+    def test_exercise_structure(self):
+        result = get_user_routines("user1")
+        for exercises in result.values():
+            for ex in exercises:
+                self.assertIn("name", ex)
+                self.assertIn("sets", ex)
+                self.assertIn("reps", ex)
+                self.assertIn("weight", ex)
+                self.assertIn("rest_seconds", ex)
+
+
 if __name__ == "__main__":
-    run_database_tests()
+    unittest.main()

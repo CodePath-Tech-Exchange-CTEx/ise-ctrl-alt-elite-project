@@ -116,3 +116,63 @@ def get_user_sensor_data(user_id):
 
 def get_genai_advice(user_id):
     return None
+
+def get_user_routines(user_id):
+    """
+    Fetch all routines for a user and group exercises under each routine.
+    """
+    PROJECT = "christian-stokes-hu"
+    DATASET = "ISE"
+
+    if client is None:
+        return {}
+
+    query = f"""
+        SELECT
+            r.RoutineID,
+            r.Name AS routine_name,
+            re.OrderIndex,
+            e.ExerciseID,
+            e.Name AS exercise_name,
+            e.Sets,
+            e.Reps,
+            e.WeightValue,
+            e.WeightUnit,
+            e.RestSeconds
+        FROM `{PROJECT}.{DATASET}.Routines` AS r
+        LEFT JOIN `{PROJECT}.{DATASET}.RoutineExercises` AS re
+          ON r.RoutineID = re.RoutineID
+        LEFT JOIN `{PROJECT}.{DATASET}.Exercise` AS e
+          ON re.ExerciseID = e.ExerciseID
+        WHERE TRIM(r.UserID) = TRIM('{user_id}')
+        ORDER BY r.Name ASC, re.OrderIndex ASC
+    """
+
+    try:
+        rows = client.query(query).to_dataframe().to_dict("records")
+        routines_map = {}
+
+        for row in rows:
+            routine_name = row["routine_name"]
+
+            if routine_name not in routines_map:
+                routines_map[routine_name] = []
+
+            if row.get("ExerciseID"):
+                weight_value = row.get("WeightValue")
+                weight_unit = row.get("WeightUnit") or ""
+                weight_text = f"{weight_value} {weight_unit}".strip() if weight_value is not None else "BW"
+
+                routines_map[routine_name].append({
+                    "name": row["exercise_name"],
+                    "sets": int(row["Sets"]) if row["Sets"] is not None else 0,
+                    "reps": int(row["Reps"]) if row["Reps"] is not None else 0,
+                    "weight": weight_text,
+                    "rest_seconds": int(row["RestSeconds"]) if row["RestSeconds"] is not None else 60
+                })
+
+        return routines_map
+
+    except Exception as e:
+        print(f"Error fetching user routines: {e}")
+        return {}
