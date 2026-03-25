@@ -134,7 +134,7 @@ def render_routines_page():
             result = start_routine(state, selected)
             
             if result == "started":
-                st.switch_page("pages/log_workout.py") 
+                st.success(f"✅ Routine '{selected}' loaded! Please navigate to the **Log Workout** tab above to begin.")
 
     else:
         st.info("Create a routine to get started.")

@@ -33,7 +33,11 @@ if "routines_state" not in st.session_state:
 
 import navigation_module as nav
 
-userId = "user1"
+# Allow any user to enter their User ID in the sidebar
+if "userId" not in st.session_state:
+    st.session_state.userId = "user1"
+st.session_state.userId = st.sidebar.text_input("Enter your User ID:", value=st.session_state.userId)
+userId = st.session_state.userId
 
 
 # ---------------- Page renderers ----------------
@@ -228,8 +232,8 @@ def render_recommendations():
 
 def render_milestones():
     """Render the Milestones tab."""
-    st.header("🏆 Milestones")
-    st.info("Milestones page coming soon.")
+    from milestones_page import render_milestones_page
+    render_milestones_page()
 
 
 # ---------------- Application entry ----------------
