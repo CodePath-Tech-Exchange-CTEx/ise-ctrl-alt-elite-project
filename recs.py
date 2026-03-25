@@ -16,7 +16,7 @@ def get_model():
                 credentials=creds
             )
             # Using 1.5-flash as it's the current stable best-performer for this use case
-            return GenerativeModel("gemini-1.5-flash"), None
+            return GenerativeModel("gemini-2.5-flash"), None
         else:
             return None, "GCP credentials could not be found in Environment Variables or Secrets."
     except Exception as e:

@@ -105,8 +105,8 @@ def save_finished_workout(user_id, routine_id, start_time, exercises_completed):
         })
 
     try:
-        client.insert_rows_json(f"{PROJECT}.{DATASET}.Workouts", workout_header)
-        errors = client.insert_rows_json(f"{PROJECT}.{DATASET}.Activity", activity_rows)
+        client.insert_rows_json(f"christian-stokes-hu.ISE.Workouts", workout_header)
+        errors = client.insert_rows_json(f"christian-stokes-hu.ISE.Activity", activity_rows)
         return errors == []
     except Exception as e:
         print(f"Error saving workout: {e}")
@@ -171,7 +171,7 @@ def get_user_profile(user_id):
     """
     rows = _query(f"""
         SELECT UserID, Username, Email, DateOfBirth
-        FROM `{PROJECT}.{DATASET}.Users`
+        FROM `christian-stokes-hu.ISE.Users`
         WHERE UserID = '{user_id}'
         LIMIT 1
     """)
@@ -265,8 +265,8 @@ def get_user_milestones(user_id):
             m.PRWeightValue,
             m.PRWeightUnit,
             m.DateAchieved
-        FROM `{PROJECT}.{DATASET}.Milestones` AS m
-        JOIN `{PROJECT}.{DATASET}.Exercise` AS e
+        FROM `christian-stokes-hu.ISE.Milestones` AS m
+        JOIN `christian-stokes-hu.ISE.Exercise` AS e
           ON m.ExerciseID = e.ExerciseID
         WHERE m.UserID = '{user_id}'
         ORDER BY m.DateAchieved DESC
@@ -292,6 +292,6 @@ def get_user_routines_all(user_id):
     Output: list of routine dicts
     """
     return _query(f"""
-        SELECT * FROM `{PROJECT}.{DATASET}.Routines`
+        SELECT * FROM `christian-stokes-hu.ISE.Routines`
         WHERE UserID = '{user_id}'
     """)
