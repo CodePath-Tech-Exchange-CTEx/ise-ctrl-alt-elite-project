@@ -5,60 +5,42 @@ import uuid
 from datetime import datetime
 from google.api_core import exceptions
 
-# ============================================================
-# DATABASE CONNECTION
-# ============================================================
-PROJECT = "christian-stokes-hu"
-DATASET = "ISE"
-
 try:
     if "connections" in st.secrets and "gcp" in st.secrets["connections"]:
         info = st.secrets["connections"]["gcp"]
         creds = service_account.Credentials.from_service_account_info(info)
-        client = bigquery.Client(credentials=creds, project=PROJECT)
+        client = bigquery.Client(credentials=creds, project="christian-stokes-hu")
+        client = bigquery.Client(credentials=creds, project="kimberly-mathieu-hu")
     else:
-        client = None
+        # This happens in GitHub Actions
+        client = None 
 except Exception:
+    # This also happens if the file is missing entirely
     client = None
 
-# ============================================================
-# HELPER
-# ============================================================
-def _query(sql, job_config=None):
-    """Run a query and return results as a list of dicts."""
-    if client is None:
-        return []
-    try:
-        if job_config:
-            return client.query(sql, job_config=job_config).to_dataframe().to_dict("records")
-        return client.query(sql).to_dataframe().to_dict("records")
-    except Exception as e:
-        print(f"Query error: {e}")
-        return []
-
-# ============================================================
-# get_workout_plan
-# ============================================================
 def get_workout_plan(routine_id):
     """
     Fetches the full list of exercises for a specific routine.
-    Input:  routine_id (str)
-    Output: list of exercise dicts
+    Efficiency: One trip to the database to get the entire plan.
     """
     if client is None:
         return []
+
+    PROJECT = "christian-stokes-hu"
+    DATASET = "ISE"
+
     query = """
-        SELECT
-            e.ExerciseID,
-            e.Name,
-            e.MuscleGroup,
-            e.Sets,
-            e.Reps,
-            e.WeightValue,
-            e.WeightUnit,
+        SELECT 
+            e.ExerciseID, 
+            e.Name, 
+            e.MuscleGroup, 
+            e.Sets, 
+            e.Reps, 
+            e.WeightValue, 
+            e.WeightUnit, 
             e.RestSeconds
         FROM `christian-stokes-hu.ISE.RoutineExercises` AS re
-        JOIN `christian-stokes-hu.ISE.Exercise` AS e
+        JOIN `christian-stokes-hu.ISE.Exercise` AS e 
           ON re.ExerciseID = e.ExerciseID
         WHERE TRIM(re.RoutineID) = TRIM(@routine_id)
         ORDER BY re.OrderIndex ASC
@@ -68,65 +50,77 @@ def get_workout_plan(routine_id):
             bigquery.ScalarQueryParameter("routine_id", "STRING", routine_id)
         ]
     )
-    return _query(query, job_config)
+    try:
+        print(f"DEBUG: Starting BigQuery fetch for {routine_id}...") # This goes to terminal
+        query_job = client.query(query, job_config=job_config)
+        results = query_job.to_dataframe().to_dict('records')
+        
+        print(f"DEBUG: Found {len(results)} exercises.") # This goes to terminal
+        return results
+    except Exception as e:
+        print(f"!!! CRITICAL ERROR: {e}") # This forces the error to show in terminal
+        return []
 
-# ============================================================
-# save_finished_workout
-# ============================================================
 def save_finished_workout(user_id, routine_id, start_time, exercises_completed):
     """
-    Saves a completed workout session to the database.
-    Input:  user_id, routine_id, start_time, exercises_completed (list of dicts)
-    Output: True if successful, False otherwise
+    1. Creates a Workout session header.
+    2. Logs each exercise performance into the Activity table.
     """
     if client is None:
         print("Error: BigQuery client is not initialized.")
         return False
 
+    PROJECT = "christian-stokes-hu"
+    DATASET = "ISE"
+    
+    # Generate a unique ID for this specific workout session
     workout_id = str(uuid.uuid4())
-    end_time   = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+    end_time = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
 
+    # Step 1: Insert into Workouts Table
     workout_header = [{
-        "WorkoutID":      workout_id,
-        "UserID":         user_id,
-        "RoutineID":      routine_id,
+        "WorkoutID": workout_id,
+        "UserID": user_id,
+        "RoutineID": routine_id,
         "StartTimestamp": start_time,
-        "EndTimestamp":   end_time,
+        "EndTimestamp": end_time
     }]
-
+    
+    # Step 2: Prepare Activity Rows
     activity_rows = []
-    for ex in (exercises_completed or []):
+    for ex in exercises_completed:
         activity_rows.append({
-            "ActivityID":    str(uuid.uuid4()),
-            "WorkoutID":     workout_id,
-            "ExerciseID":    ex.get("ExerciseID", ""),
-            "SetsCompleted": ex.get("Sets", 0),
-            "RepsCompleted": ex.get("Reps", 0),
-            "WeightValue":   ex.get("WeightValue", 0.0),
-            "WeightUnit":    ex.get("WeightUnit", "lbs"),
+            "ActivityID": str(uuid.uuid4()),
+            "WorkoutID": workout_id,
+            "ExerciseID": ex['ExerciseID'],
+            "SetsCompleted": ex['Sets'], # Or get from user input if you added a counter
+            "RepsCompleted": ex['Reps'],
+            "WeightValue": ex['WeightValue'],
+            "WeightUnit": ex['WeightUnit']
         })
 
     try:
+        # Batch insert both (Efficiency: minimal API calls)
         client.insert_rows_json(f"{PROJECT}.{DATASET}.Workouts", workout_header)
         errors = client.insert_rows_json(f"{PROJECT}.{DATASET}.Activity", activity_rows)
         return errors == []
     except Exception as e:
         print(f"Error saving workout: {e}")
         return False
+    
+def get_user_profile(user_id):
+    # Temporary mock data until the DB is ready
+    return {
+        "full_name": "Test User",
+        "username": "tester123",
+        "friends": ["friend1", "friend2"],
+        "profile_image": None
+    }
 
-# ============================================================
-# get_user_workouts
-# ============================================================
 def get_user_workouts(user_id):
-    """
-    Returns a list of user's workouts ordered by most recent.
-    Input:  user_id (str)
-    Output: list of dicts with keys workout_id, start_timestamp,
-            end_timestamp, start_lat_lng, end_lat_lng,
-            distance, steps, calories_burned
-    """
     if client is None:
         return []
+
     query = """
         SELECT
             WorkoutID,
@@ -139,161 +133,47 @@ def get_user_workouts(user_id):
         WHERE UserID = @user_id
         ORDER BY StartTimestamp DESC
     """
+
     job_config = bigquery.QueryJobConfig(
         query_parameters=[
             bigquery.ScalarQueryParameter("user_id", "STRING", user_id)
         ]
     )
-    rows = _query(query, job_config)
-    workouts = []
-    for r in rows:
-        workouts.append({
-            "workout_id":      r.get("WorkoutID"),
-            "routine_id":      r.get("RoutineID"),
-            "start_timestamp": str(r.get("StartTimestamp", "")),
-            "end_timestamp":   str(r.get("EndTimestamp", "")),
-            "date":            str(r.get("date", "")),
-            "start_lat_lng":   None,
-            "end_lat_lng":     None,
-            "distance":        None,
-            "steps":           None,
-            "calories_burned": None,
-        })
-    return workouts
 
-# ============================================================
-# get_user_profile
-# ============================================================
-def get_user_profile(user_id):
-    """
-    Returns information about the given user.
-    Input:  user_id (str)
-    Output: dict with keys full_name, username, date_of_birth,
-            profile_image, friends
-    """
-    rows = _query(f"""
-        SELECT UserID, Username, Email, DateOfBirth
-        FROM `{PROJECT}.{DATASET}.Users`
-        WHERE UserID = '{user_id}'
-        LIMIT 1
-    """)
-    if not rows:
-        return {
-            "full_name":     "Unknown",
-            "username":      user_id,
-            "date_of_birth": None,
-            "profile_image": None,
-            "friends":       [],
-        }
-    r = rows[0]
-    return {
-        "full_name":     r.get("Username", user_id),
-        "username":      r.get("Username", user_id),
-        "date_of_birth": str(r.get("DateOfBirth", "")),
-        "profile_image": None,
-        "friends":       [],
-    }
+    try:
+        rows = client.query(query, job_config=job_config).result()
+        return [dict(row.items()) for row in rows]
+    except Exception as e:
+        print(f"Error fetching workouts: {e}")
+        return []
 
-# ============================================================
-# get_user_posts
-# ============================================================
 def get_user_posts(user_id):
-    """
-    Returns a list of a user's posts.
-    Input:  user_id (str)
-    Output: list of dicts with keys user_id, post_id,
-            timestamp, content, image
-    """
     return []
 
-# ============================================================
-# get_user_sensor_data
-# ============================================================
-def get_user_sensor_data(user_id, workout_id=None):
-    """
-    Returns sensor data for a given workout.
-    Input:  user_id, workout_id (str)
-    Output: list of dicts with keys sensor_type,
-            timestamp, data, units
-    """
+def get_user_sensor_data(user_id):
     return []
 
-# ============================================================
-# get_genai_advice
-# ============================================================
-def get_genai_advice(user_id):
-    """
-    Returns AI-generated advice — delegates to recs.py if available,
-    falls back to simple advice based on workout count.
-    Input:  user_id (str)
-    Output: dict with keys advice_id, timestamp, content, image
+def get_user_milestones(user_id):
+    """Fetches every column from the Milestones table for this user."""
+    query = f"""
+        SELECT * FROM `christian-stokes-hu.ISE.Milestones`
     """
     try:
-        from recs import get_genai_advice as recs_advice
-        return recs_advice(user_id)
-    except Exception:
-        pass
+        # Converting to a list of dictionaries (one for each row)
+        return client.query(query).to_dataframe().to_dict('records')
+    except Exception as e:
+        print(f"Milestone Fetch Error: {e}")
+        return []
 
-    workouts = get_user_workouts(user_id)
-    count = len(workouts)
-    if count == 0:
-        advice = "Get started! Log your first workout to begin tracking your progress."
-    elif count < 3:
-        advice = f"Great start! You have {count} workout(s) logged. Keep building that habit!"
-    else:
-        advice = f"You have {count} workouts logged. Consistency is key — keep it up!"
-
-    return {
-        "advice_id": "advice1",
-        "timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-        "content":   advice,
-        "image":     None,
-    }
-
-# ============================================================
-# get_user_milestones
-# ============================================================
-def get_user_milestones(user_id):
-    """
-    Returns a list of the user's personal records (PRs).
-    Input:  user_id (str)
-    Output: list of dicts with keys milestone_id, exercise_name,
-            pr_weight_value, pr_weight_unit, date_achieved
-    """
-    rows = _query(f"""
-        SELECT
-            m.MilestoneID,
-            e.Name AS ExerciseName,
-            m.PRWeightValue,
-            m.PRWeightUnit,
-            m.DateAchieved
-        FROM `{PROJECT}.{DATASET}.Milestones` AS m
-        JOIN `{PROJECT}.{DATASET}.Exercise` AS e
-          ON m.ExerciseID = e.ExerciseID
-        WHERE m.UserID = '{user_id}'
-        ORDER BY m.DateAchieved DESC
-    """)
-    milestones = []
-    for r in rows:
-        milestones.append({
-            "milestone_id":    r.get("MilestoneID"),
-            "exercise_name":   r.get("ExerciseName"),
-            "pr_weight_value": r.get("PRWeightValue"),
-            "pr_weight_unit":  r.get("PRWeightUnit"),
-            "date_achieved":   str(r.get("DateAchieved", "")),
-        })
-    return milestones
-
-# ============================================================
-# get_user_routines_all
-# ============================================================
 def get_user_routines_all(user_id):
-    """
-    Returns all routines for a user.
-    Input:  user_id (str)
-    Output: list of routine dicts
-    """
-    return _query(f"""
-        SELECT * FROM `{PROJECT}.{DATASET}.Routines`
+    """Fetches every column from the Routines table for this user."""
+    # Note: Using UserID filter assuming your Routines table has an Owner/UserID column
+    query = f"""
+        SELECT * FROM `christian-stokes-hu.ISE.Routines` 
         WHERE UserID = '{user_id}'
-    """)
+    """
+    try:
+        return client.query(query).to_dataframe().to_dict('records')
+    except Exception as e:
+        print(f"Routine Fetch Error: {e}")
+        return []
