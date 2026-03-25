@@ -1,61 +1,44 @@
 import vertexai
 from vertexai.generative_models import GenerativeModel
-from google.oauth2 import service_account
 import streamlit as st
 import data_fetcher as db
 from datetime import datetime
+from gcp_utils import get_gcp_credentials
 
-"""# 1. Load the credentials from your Streamlit secrets
-try:
-    info = st.secrets["connections"]["gcp"]
-    creds = service_account.Credentials.from_service_account_info(info)
-    
-    # 2. Initialize Vertex AI EXPLICITLY with these credentials
-    vertexai.init(
-        project="kimberly-mathieu-hu", 
-        location="us-central1",
-        credentials=creds  # <--- CRITICAL: This stops the 503 metadata error
-    )
-    
-    model = GenerativeModel("gemini-2.5-flash")
-except Exception as e:
-    print(f"Failed to initialize Vertex AI: {e}")
-    model = None"""
 def get_model():
-    """Lazily initialize the Vertex AI model to better handle missing credentials."""
+    """Lazily initialize the Vertex AI model using the global helper."""
     try:
-        if "connections" in st.secrets and "gcp" in st.secrets["connections"]:
-            # Streamlit secrets act like dicts, but explicitly converting ensures compatibility
-            info = dict(st.secrets["connections"]["gcp"])
-            creds = service_account.Credentials.from_service_account_info(info)
-            
+        creds = get_gcp_credentials()
+        if creds:
             vertexai.init(
                 project="kimberly-mathieu-hu", 
                 location="us-central1",
                 credentials=creds
             )
+            # Using 1.5-flash as it's the current stable best-performer for this use case
             return GenerativeModel("gemini-2.5-flash"), None
         else:
-            return None, "GCP credentials ('connections.gcp') are missing from Streamlit secrets."
+            return None, "GCP credentials could not be found in Environment Variables or Secrets."
     except Exception as e:
         return None, f"Failed to initialize Vertex AI: {str(e)}"
 
 def get_genai_advice(user_id):
     try:
+        # 1. Initialize the model inside the function
         model, error_msg = get_model()
+        
         if model is None:
             return {
                 "timestamp": datetime.now().strftime("%Y-%m-%d %H:%M"),
-                "content": f"**Configuration Error:** Cannot generate recommendations because Vertex AI is not properly configured.\n\n*Details: {error_msg}*",
+                "content": f"**Configuration Error:** {error_msg}",
                 "image": None
             }
 
-        # 1. Grab all data from both tables
+        # 2. Grab all data from both tables
         all_milestones = db.get_user_milestones(user_id)
         all_routines = db.get_user_routines_all(user_id)
 
-        # 2. Build a robust prompt using the raw data
-        # We use str() to convert the list of dicts into a text format Gemini understands
+        # 3. Build the prompt
         prompt = f"""
         You are a highly advanced AI Fitness & Nutrition Coach. 
         Analyze the following raw database records for User ID: {user_id}
@@ -73,7 +56,7 @@ def get_genai_advice(user_id):
         - Format the response using professional Markdown (use bolding and bullet points).
         """
 
-        # 3. Call Vertex AI
+        # 4. Call Vertex AI
         response = model.generate_content(prompt)
         
         return {
@@ -84,7 +67,6 @@ def get_genai_advice(user_id):
 
     except Exception as e:
         print(f"!!! REAL AI ERROR: {e}")
-      #  return None
         return {
             "timestamp": datetime.now().strftime("%Y-%m-%d %H:%M"),
             "content": f"**An error occurred while generating advice:** {str(e)}",
