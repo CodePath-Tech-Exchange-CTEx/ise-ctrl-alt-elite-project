@@ -4,20 +4,23 @@ from google.oauth2 import service_account
 import streamlit as st
 import data_fetcher as db
 from datetime import datetime
+from gcp_utils import get_gcp_credentials
 
-# 1. Load the credentials from your Streamlit secrets
+creds = get_gcp_credentials()
+
+#Initialize Vertex AI
 try:
-    info = st.secrets["connections"]["gcp"]
-    creds = service_account.Credentials.from_service_account_info(info)
-    
-    # 2. Initialize Vertex AI EXPLICITLY with these credentials
-    vertexai.init(
-        project="kimberly-mathieu-hu", 
-        location="us-central1",
-        credentials=creds  # <--- CRITICAL: This stops the 503 metadata error
-    )
-    
-    model = GenerativeModel("gemini-2.5-flash")
+    if creds:
+        vertexai.init(
+            project="kimberly-mathieu-hu", # Your project ID
+            location="us-central1",
+            credentials=creds
+        )
+        # Note: gemini-2.0-flash is the current stable high-speed model
+        model = GenerativeModel("gemini-2.5-flash") 
+    else:
+        print("No credentials found. Vertex AI will not initialize.")
+        model = None
 except Exception as e:
     print(f"Failed to initialize Vertex AI: {e}")
     model = None

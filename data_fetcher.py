@@ -4,18 +4,19 @@ from google.oauth2 import service_account
 import uuid
 from datetime import datetime
 from google.api_core import exceptions
+from gcp_utils import get_gcp_credentials
 
+# 2. Use the helper to initialize the client
 try:
-    if "connections" in st.secrets and "gcp" in st.secrets["connections"]:
-        info = st.secrets["connections"]["gcp"]
-        creds = service_account.Credentials.from_service_account_info(info)
+    creds = get_gcp_credentials()
+    if creds:
+        # We use the 'christian-stokes-hu' project ID because that is where the DB lives
         client = bigquery.Client(credentials=creds, project="christian-stokes-hu")
-        client = bigquery.Client(credentials=creds, project="kimberly-mathieu-hu")
     else:
-        # This happens in GitHub Actions
+        print("DEBUG: No credentials found. BigQuery client is None.")
         client = None 
-except Exception:
-    # This also happens if the file is missing entirely
+except Exception as e:
+    print(f"DEBUG: Failed to initialize BigQuery: {e}")
     client = None
 
 def get_workout_plan(routine_id):
