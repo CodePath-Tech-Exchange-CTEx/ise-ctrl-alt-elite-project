@@ -232,8 +232,8 @@ def render_recommendations():
 
 def render_milestones():
     """Render the Milestones tab."""
-    st.header("🏆 Milestones")
-    st.info("Milestones page coming soon.")
+    from milestones_page import render_milestones_page
+    render_milestones_page()
 
 
 # ---------------- Application entry ----------------
