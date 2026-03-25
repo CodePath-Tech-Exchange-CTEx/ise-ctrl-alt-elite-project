@@ -5,13 +5,14 @@ import uuid
 from datetime import datetime
 from google.api_core import exceptions
 from gcp_utils import get_gcp_credentials
+from gcp_utils import get_bigquery_client
 
 # 2. Use the helper to initialize the client
 try:
     creds = get_gcp_credentials()
     if creds:
         # We use the 'christian-stokes-hu' project ID because that is where the DB lives
-        client = bigquery.Client(credentials=creds, project="christian-stokes-hu")
+       client = get_bigquery_client()
     else:
         print("DEBUG: No credentials found. BigQuery client is None.")
         client = None 
