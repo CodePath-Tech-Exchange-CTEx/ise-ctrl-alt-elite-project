@@ -308,8 +308,7 @@ def get_user_routines_all(user_id):
         SELECT
             RoutineID,
             UserID,
-            Name,
-            Description
+            Name
         FROM `christian-stokes-hu.ISE.Routines`
         WHERE TRIM(UserID) = TRIM(@user_id)
         ORDER BY Name ASC
