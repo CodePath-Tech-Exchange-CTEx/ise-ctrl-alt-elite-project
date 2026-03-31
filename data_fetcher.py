@@ -12,10 +12,10 @@ try:
     creds = get_gcp_credentials()
     if creds:
         # We use the 'christian-stokes-hu' project ID because that is where the DB lives
-       client = get_bigquery_client()
+        client = get_bigquery_client()
     else:
         print("DEBUG: No credentials found. BigQuery client is None.")
-        client = None 
+        client = None
 except Exception as e:
     print(f"DEBUG: Failed to initialize BigQuery: {e}")
     client = None
@@ -46,6 +46,7 @@ def get_workout_plan(routine_id):
     """
     if client is None:
         return []
+
     query = """
         SELECT
             e.ExerciseID,
@@ -62,6 +63,7 @@ def get_workout_plan(routine_id):
         WHERE TRIM(re.RoutineID) = TRIM(@routine_id)
         ORDER BY re.OrderIndex ASC
     """
+
     job_config = bigquery.QueryJobConfig(
         query_parameters=[
             bigquery.ScalarQueryParameter("routine_id", "STRING", routine_id)
@@ -83,31 +85,31 @@ def save_finished_workout(user_id, routine_id, start_time, exercises_completed):
         return False
 
     workout_id = str(uuid.uuid4())
-    end_time   = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+    end_time = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
 
     workout_header = [{
-        "WorkoutID":      workout_id,
-        "UserID":         user_id,
-        "RoutineID":      routine_id,
+        "WorkoutID": workout_id,
+        "UserID": user_id,
+        "RoutineID": routine_id,
         "StartTimestamp": start_time,
-        "EndTimestamp":   end_time,
+        "EndTimestamp": end_time,
     }]
 
     activity_rows = []
     for ex in (exercises_completed or []):
         activity_rows.append({
-            "ActivityID":    str(uuid.uuid4()),
-            "WorkoutID":     workout_id,
-            "ExerciseID":    ex.get("ExerciseID", ""),
+            "ActivityID": str(uuid.uuid4()),
+            "WorkoutID": workout_id,
+            "ExerciseID": ex.get("ExerciseID", ""),
             "SetsCompleted": ex.get("Sets", 0),
             "RepsCompleted": ex.get("Reps", 0),
-            "WeightValue":   ex.get("WeightValue", 0.0),
-            "WeightUnit":    ex.get("WeightUnit", "lbs"),
+            "WeightValue": ex.get("WeightValue", 0.0),
+            "WeightUnit": ex.get("WeightUnit", "lbs"),
         })
 
     try:
-        client.insert_rows_json(f"christian-stokes-hu.ISE.Workouts", workout_header)
-        errors = client.insert_rows_json(f"christian-stokes-hu.ISE.Activity", activity_rows)
+        client.insert_rows_json("christian-stokes-hu.ISE.Workouts", workout_header)
+        errors = client.insert_rows_json("christian-stokes-hu.ISE.Activity", activity_rows)
         return errors == []
     except Exception as e:
         print(f"Error saving workout: {e}")
@@ -126,6 +128,7 @@ def get_user_workouts(user_id):
     """
     if client is None:
         return []
+
     query = """
         SELECT
             WorkoutID,
@@ -138,24 +141,26 @@ def get_user_workouts(user_id):
         WHERE UserID = @user_id
         ORDER BY StartTimestamp DESC
     """
+
     job_config = bigquery.QueryJobConfig(
         query_parameters=[
             bigquery.ScalarQueryParameter("user_id", "STRING", user_id)
         ]
     )
+
     rows = _query(query, job_config)
     workouts = []
     for r in rows:
         workouts.append({
-            "workout_id":      r.get("WorkoutID"),
-            "routine_id":      r.get("RoutineID"),
+            "workout_id": r.get("WorkoutID"),
+            "routine_id": r.get("RoutineID"),
             "start_timestamp": str(r.get("StartTimestamp", "")),
-            "end_timestamp":   str(r.get("EndTimestamp", "")),
-            "date":            str(r.get("date", "")),
-            "start_lat_lng":   None,
-            "end_lat_lng":     None,
-            "distance":        None,
-            "steps":           None,
+            "end_timestamp": str(r.get("EndTimestamp", "")),
+            "date": str(r.get("date", "")),
+            "start_lat_lng": None,
+            "end_lat_lng": None,
+            "distance": None,
+            "steps": None,
             "calories_burned": None,
         })
     return workouts
@@ -176,21 +181,23 @@ def get_user_profile(user_id):
         WHERE UserID = '{user_id}'
         LIMIT 1
     """)
+
     if not rows:
         return {
-            "full_name":     "Unknown",
-            "username":      user_id,
+            "full_name": "Unknown",
+            "username": user_id,
             "date_of_birth": None,
             "profile_image": None,
-            "friends":       [],
+            "friends": [],
         }
+
     r = rows[0]
     return {
-        "full_name":     r.get("Username", user_id),
-        "username":      r.get("Username", user_id),
+        "full_name": r.get("Username", user_id),
+        "username": r.get("Username", user_id),
         "date_of_birth": str(r.get("DateOfBirth", "")),
         "profile_image": None,
-        "friends":       [],
+        "friends": [],
     }
 
 # ============================================================
@@ -235,6 +242,7 @@ def get_genai_advice(user_id):
 
     workouts = get_user_workouts(user_id)
     count = len(workouts)
+
     if count == 0:
         advice = "Get started! Log your first workout to begin tracking your progress."
     elif count < 3:
@@ -245,8 +253,8 @@ def get_genai_advice(user_id):
     return {
         "advice_id": "advice1",
         "timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-        "content":   advice,
-        "image":     None,
+        "content": advice,
+        "image": None,
     }
 
 # ============================================================
@@ -272,14 +280,15 @@ def get_user_milestones(user_id):
         WHERE m.UserID = '{user_id}'
         ORDER BY m.DateAchieved DESC
     """)
+
     milestones = []
     for r in rows:
         milestones.append({
-            "milestone_id":    r.get("MilestoneID"),
-            "exercise_name":   r.get("ExerciseName"),
+            "milestone_id": r.get("MilestoneID"),
+            "exercise_name": r.get("ExerciseName"),
             "pr_weight_value": r.get("PRWeightValue"),
-            "pr_weight_unit":  r.get("PRWeightUnit"),
-            "date_achieved":   str(r.get("DateAchieved", "")),
+            "pr_weight_unit": r.get("PRWeightUnit"),
+            "date_achieved": str(r.get("DateAchieved", "")),
         })
     return milestones
 
@@ -292,7 +301,34 @@ def get_user_routines_all(user_id):
     Input:  user_id (str)
     Output: list of routine dicts
     """
-    return _query(f"""
-        SELECT * FROM `christian-stokes-hu.ISE.Routines`
-        WHERE UserID = '{user_id}'
-    """)
+    if client is None:
+        return []
+
+    query = """
+        SELECT
+            RoutineID,
+            UserID,
+            Name
+        FROM `christian-stokes-hu.ISE.Routines`
+        WHERE TRIM(UserID) = TRIM(@user_id)
+        ORDER BY Name ASC
+    """
+
+    job_config = bigquery.QueryJobConfig(
+        query_parameters=[
+            bigquery.ScalarQueryParameter("user_id", "STRING", user_id)
+        ]
+    )
+
+    rows = _query(query, job_config)
+
+    routines = []
+    for r in rows:
+        routines.append({
+            "RoutineID": r.get("RoutineID"),
+            "UserID": r.get("UserID"),
+            "Name": r.get("Name", "Unnamed Routine"),
+            "Description": r.get("Description", ""),
+        })
+
+    return routines

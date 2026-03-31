@@ -4,10 +4,9 @@
 #############################################################################
 
 import streamlit as st
-from recs import get_genai_advice
-
 st.set_page_config(page_title="SDS Workout Tracker", layout="wide")
 
+from recs import get_genai_advice
 import routines_logic as logic
 from routines_ui import render_routines_page
 from modules import (
