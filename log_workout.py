@@ -1,7 +1,7 @@
 import streamlit as st
 import time
 import datetime
-from data_fetcher import get_workout_plan, save_finished_workout
+from data_fetcher import get_workout_plan, save_finished_workout, get_user_routines_all
 
 # ============================================================
 # THEME & STYLES
@@ -94,39 +94,29 @@ def _render_setup():
     st.markdown('<p class="lw-sub">Prepare your session</p>', unsafe_allow_html=True)
 
     # Routine selection
-    routines = {"Back & Biceps": "routine1", "Leg Day": "routine2", "Chest Day": "routine3"}
+    user_id = st.session_state.get("userId", "user1")
+    db_routines = get_user_routines_all(user_id)
+    routines = {r.get("Name", r.get("RoutineName", r.get("RoutineID", "Unknown Routine"))): r.get("RoutineID") for r in db_routines}
+
+    if not routines:
+        st.warning("No routines found in the database. Please create one on the Routines page first.")
+        st.stop()
+
     selected_name = st.selectbox("Choose a routine", list(routines.keys()))
     selected_routine_id = routines[selected_name]
 
     if st.button("📥 Load Workout", use_container_width=True):
-        # Mocking data_fetcher for this example
-        # In production: db_exercises = get_workout_plan(selected_routine_id)
-        db_exercises = [
-    {
-        "ExerciseID": "exercise1",
-        "Name": "Bicep Curls",
-        "Sets": 3,
-        "Reps": 12,
-        "WeightValue": 30,
-        "WeightUnit": "lbs",
-        "RestSeconds": 60
-    },
-    {
-        "ExerciseID": "exercise2",
-        "Name": "Hammer Curls",
-        "Sets": 3,
-        "Reps": 10,
-        "WeightValue": 25,
-        "WeightUnit": "lbs",
-        "RestSeconds": 90
-    }
-]
-        st.session_state.lw_exercises = db_exercises
-        st.session_state.lw_current_index = 0
-        st.session_state.lw_current_set = 1
-        st.session_state.lw_start_ts = datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')
-        st.success(f"Loaded {len(db_exercises)} exercises!")
-        st.rerun()
+        db_exercises = get_workout_plan(selected_routine_id)
+        if db_exercises:
+            st.session_state.lw_exercises = db_exercises
+            st.session_state.lw_current_index = 0
+            st.session_state.lw_current_set = 1
+            st.session_state.lw_start_ts = datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+            st.success(f"Loaded {len(db_exercises)} exercises!")
+            st.rerun()
+        else:
+            st.session_state.lw_exercises = []
+            st.warning("This routine has no exercises. Please add some on the Routines page.")
 
     st.markdown("---")
     
