@@ -42,19 +42,29 @@ userId = st.session_state.userId
 # ---------------- Page renderers ----------------
 
 def render_home():
-    """Render the Home/Dashboard tab — centered, polished design."""
+    """Render the Home/Dashboard tab — with new Streak Badge module."""
     import datetime as dt
 
     today = dt.date.today()
     week_start = today - dt.timedelta(days=today.weekday())
 
+    # --- 1. MOCK DATA (Your teammates will replace this with real DB calls) ---
+    # In the future, you'll use: streak_data = get_user_streak(userId)
+    streak_count = 12 
+    has_streak = streak_count > 0
+    badge_name = "Habit Former" if streak_count >= 7 else "The Spark"
+
     st.markdown("""
     <style>
     @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;600;700;800&display=swap');
+    
+    /* Existing Styles */
     .dash-wrap { max-width: 680px; margin: 0 auto; padding: 0 8px; }
     .dash-header { font-family:'DM Sans',sans-serif; font-size:32px; font-weight:800; letter-spacing:-1px; margin:0; color:#111; }
     .dash-week { font-family:'DM Mono',monospace; font-size:11px; letter-spacing:0.2em; color:#aaa; text-transform:uppercase; margin-top:4px; }
     .section-title { font-family:'DM Mono',monospace; font-size:10px; letter-spacing:0.25em; text-transform:uppercase; color:#aaa; margin:20px 0 10px 0; }
+    
+    /* Day Pills */
     .day-pill-row { display:flex; gap:10px; justify-content:center; margin:0 0 8px 0; }
     .day-pill { display:flex; flex-direction:column; align-items:center; justify-content:center; flex:1; max-width:72px; height:68px; border-radius:14px; background:#f5f5f5; border:1.5px solid #e8e8e8; gap:2px; }
     .day-pill.active { background:#111; border-color:#111; }
@@ -66,23 +76,56 @@ def render_home():
     .day-check { font-size:18px; line-height:1; color:#111; }
     .day-pill.active .day-check { color:#fff; }
     .day-dot { width:6px; height:6px; border-radius:50%; background:#ddd; }
-    .day-pill.today:not(.active) .day-dot { background:#111; }
+
+    /* --- NEW STREAK BADGE STYLES --- */
+    .streak-container {
+        display: flex;
+        align-items: center;
+        background: #fff;
+        border: 1.5px solid #ebebeb;
+        border-radius: 20px;
+        padding: 12px 20px;
+        margin-top: 15px;
+    }
+    .streak-left { display: flex; align-items: center; gap: 15px; }
+    .streak-flame {
+        font-size: 28px;
+        background: #fff0e6;
+        width: 50px;
+        height: 50px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 12px;
+        border: 1px solid #ffd8bf;
+    }
+    .streak-info-title {
+        font-family: 'DM Sans', sans-serif;
+        font-weight: 700;
+        font-size: 16px;
+        margin: 0;
+        color: #111;
+    }
+    .streak-info-sub {
+        font-family: 'DM Mono', monospace;
+        font-size: 10px;
+        text-transform: uppercase;
+        letter-spacing: 0.1em;
+        color: #fa541c;
+        margin: 0;
+    }
+    
+    /* Workout Card & Others */
     .workout-card { background:#f5f5f5; border-radius:16px; padding:22px 24px; border:1.5px solid #e8e8e8; }
     .workout-card-name { font-family:'DM Mono',monospace; font-size:10px; letter-spacing:0.2em; text-transform:uppercase; color:#aaa; margin-bottom:6px; }
     .workout-card-title { font-family:'DM Sans',sans-serif; font-size:22px; font-weight:700; margin-bottom:14px; color:#111; }
     .exercise-row { font-family:'DM Mono',monospace; font-size:13px; color:#555; padding:8px 0; border-bottom:1px solid #ebebeb; display:flex; justify-content:space-between; }
-    .exercise-row:last-child { border-bottom:none; }
-    .exercise-meta { color:#aaa; font-size:11px; }
     .side-card { background:#f5f5f5; border-radius:16px; padding:20px 22px; border:1.5px solid #e8e8e8; }
     .side-card-label { font-family:'DM Mono',monospace; font-size:9px; letter-spacing:0.2em; text-transform:uppercase; color:#aaa; margin-bottom:8px; }
     .side-card-value { font-family:'DM Sans',sans-serif; font-size:20px; font-weight:700; color:#111; }
-    .side-card-sub { font-family:'DM Mono',monospace; font-size:11px; color:#aaa; margin-top:4px; }
-    .cards-row { display:flex; gap:14px; margin-top:20px; }
-    .cards-row .side-card { flex:1; }
     </style>
     """, unsafe_allow_html=True)
 
-    # ── Centered wrapper open ──
     st.markdown('<div class="dash-wrap">', unsafe_allow_html=True)
 
     # ── Header ──
@@ -94,11 +137,11 @@ def render_home():
     # ── 7-Day Glance ──
     st.markdown('<p class="section-title">Days Active</p>', unsafe_allow_html=True)
 
+    # (Keep your existing active_dates logic here...)
     try:
         workouts = get_user_workouts(userId)
     except Exception:
         workouts = []
-
     active_dates = set()
     for w in workouts:
         if isinstance(w, dict):
@@ -106,19 +149,13 @@ def render_home():
                 val = w.get(k)
                 if val:
                     try:
-                        if isinstance(val, str):
-                            active_dates.add(dt.date.fromisoformat(val[:10]))
-                        elif isinstance(val, dt.datetime):
-                            active_dates.add(val.date())
-                        elif isinstance(val, dt.date):
-                            active_dates.add(val)
-                    except Exception:
-                        pass
+                        if isinstance(val, str): active_dates.add(dt.date.fromisoformat(val[:10]))
+                        elif isinstance(val, dt.datetime): active_dates.add(val.date())
+                        elif isinstance(val, dt.date): active_dates.add(val)
+                    except Exception: pass
                     break
-
-    if "home_days_active:active_dates" in st.session_state:
-        active_dates |= st.session_state["home_days_active:active_dates"]
-
+    
+    # Render Pills
     days = [today - dt.timedelta(days=i) for i in range(6, -1, -1)]
     pills = ""
     for d in days:
@@ -126,22 +163,26 @@ def render_home():
         is_today  = d == today
         cls = "day-pill" + (" active" if is_active else "") + (" today" if is_today else "")
         day_letter = ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"][d.weekday()]
-        inner = (
-            f'<span class="day-check">✓</span>' if is_active
-            else f'<span class="day-dot"></span>'
-        )
-        pills += f"""
-        <div class="{cls}">
-            {inner}
-            <span class="day-name">{day_letter}</span>
-            <span class="day-date">{d.strftime("%-m/%-d")}</span>
-        </div>"""
+        inner = f'<span class="day-check">✓</span>' if is_active else f'<span class="day-dot"></span>'
+        pills += f'<div class="{cls}">{inner}<span class="day-name">{day_letter}</span><span class="day-date">{d.strftime("%-m/%-d")}</span></div>'
 
     st.markdown(f'<div class="day-pill-row">{pills}</div>', unsafe_allow_html=True)
 
-    st.markdown("<br>", unsafe_allow_html=True)
-    st.markdown("---")
-    st.markdown("<br>", unsafe_allow_html=True)
+    # ── NEW STREAK BADGE MODULE ──
+    if has_streak:
+        st.markdown(f"""
+        <div class="streak-container" style="justify-content: center;">
+            <div class="streak-left">
+                <div class="streak-flame">🔥</div>
+                <div>
+                    <p class="streak-info-sub">{badge_name}</p>
+                    <p class="streak-info-title">{streak_count} Day Streak!</p>
+                </div>
+            </div>
+        </div>
+        """, unsafe_allow_html=True)
+
+    st.markdown("<br>---<br>", unsafe_allow_html=True)
 
     # ── Layout: today left, PRs+tomorrow right ──
     routine_names = {"routine1": "Back & Biceps", "routine2": "Leg Day", "routine3": "Chest Day"}
