@@ -166,6 +166,59 @@ def get_user_workouts(user_id):
     return workouts
 
 # ============================================================
+# save_routine
+# ============================================================
+def save_routine(user_id, routine_name, exercises=None):
+    """
+    Saves a new routine and its associated exercises to the database.
+    Input: user_id (str), routine_name (str), exercises (list of dicts)
+    Output: True if successful, False otherwise
+    """
+    if client is None:
+        print("Error: BigQuery client is not initialized.")
+        return False
+
+    routine_id = str(uuid.uuid4())
+    routine_data = [{
+        "RoutineID": routine_id,
+        "UserID": user_id,
+        "Name": routine_name,
+        "Description": "",
+    }]
+
+    exercise_rows = []
+    re_rows = []
+
+    if exercises:
+        for idx, ex in enumerate(exercises):
+            ex_id = str(uuid.uuid4())
+            exercise_rows.append({
+                "ExerciseID": ex_id,
+                "Name": ex.get("name"),
+                "Sets": ex.get("sets"),
+                "Reps": ex.get("reps"),
+                "WeightValue": 0.0,
+                "WeightUnit": "lbs",
+                "RestSeconds": 60,
+                "MuscleGroup": "Other"
+            })
+            re_rows.append({
+                "RoutineID": routine_id,
+                "ExerciseID": ex_id,
+                "OrderIndex": idx
+            })
+
+    try:
+        client.insert_rows_json("christian-stokes-hu.ISE.Routines", routine_data)
+        if exercise_rows:
+            client.insert_rows_json("christian-stokes-hu.ISE.Exercise", exercise_rows)
+            client.insert_rows_json("christian-stokes-hu.ISE.RoutineExercises", re_rows)
+        return True
+    except Exception as e:
+        print(f"Error saving routine: {e}")
+        return False
+
+# ============================================================
 # get_user_profile
 # ============================================================
 def get_user_profile(user_id):
