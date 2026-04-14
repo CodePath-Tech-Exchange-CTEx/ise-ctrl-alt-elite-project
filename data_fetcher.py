@@ -183,7 +183,6 @@ def save_routine(user_id, routine_name, exercises=None):
         "RoutineID": routine_id,
         "UserID": user_id,
         "Name": routine_name,
-        "Description": "",
     }]
 
     exercise_rows = []
@@ -209,11 +208,25 @@ def save_routine(user_id, routine_name, exercises=None):
             })
 
     try:
-        client.insert_rows_json("christian-stokes-hu.ISE.Routines", routine_data)
+        # Insert routine header
+        errors_routine = client.insert_rows_json("christian-stokes-hu.ISE.Routines", routine_data)
+        if errors_routine:
+            print(f"Error inserting routine data: {errors_routine}")
+            return False
+
+        # If there are exercises, insert them and their routine mappings
         if exercise_rows:
-            client.insert_rows_json("christian-stokes-hu.ISE.Exercise", exercise_rows)
-            client.insert_rows_json("christian-stokes-hu.ISE.RoutineExercises", re_rows)
-        return True
+            errors_exercise = client.insert_rows_json("christian-stokes-hu.ISE.Exercise", exercise_rows)
+            if errors_exercise:
+                print(f"Error inserting exercise data: {errors_exercise}")
+                return False
+
+            errors_routine_exercises = client.insert_rows_json("christian-stokes-hu.ISE.RoutineExercises", re_rows)
+            if errors_routine_exercises:
+                print(f"Error inserting routine exercises data: {errors_routine_exercises}")
+                return False
+        
+        return True # All insertions successful
     except Exception as e:
         print(f"Error saving routine: {e}")
         return False
@@ -381,7 +394,6 @@ def get_user_routines_all(user_id):
             "RoutineID": r.get("RoutineID"),
             "UserID": r.get("UserID"),
             "Name": r.get("Name", "Unnamed Routine"),
-            "Description": r.get("Description", ""),
         })
 
     return routines
