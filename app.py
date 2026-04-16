@@ -32,10 +32,9 @@ if "routines_state" not in st.session_state:
 
 import navigation_module as nav
 
-# Allow any user to enter their User ID in the sidebar
 if "userId" not in st.session_state:
     st.session_state.userId = "user1"
-st.session_state.userId = st.sidebar.text_input("Enter your User ID:", value=st.session_state.userId)
+st.session_state.userId = st.sidebar.text_input("Enter your User ID:", value=st.session_state.userId, key="sidebar_user_id")
 userId = st.session_state.userId
 
 
@@ -48,23 +47,17 @@ def render_home():
     today = dt.date.today()
     week_start = today - dt.timedelta(days=today.weekday())
 
-    # --- 1. MOCK DATA (Your teammates will replace this with real DB calls) ---
-    # In the future, you'll use: streak_data = get_user_streak(userId)
-    streak_count = 12 
+    streak_count = 12
     has_streak = streak_count > 0
     badge_name = "Habit Former" if streak_count >= 7 else "The Spark"
 
     st.markdown("""
     <style>
     @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;600;700;800&display=swap');
-    
-    /* Existing Styles */
     .dash-wrap { max-width: 680px; margin: 0 auto; padding: 0 8px; }
     .dash-header { font-family:'DM Sans',sans-serif; font-size:32px; font-weight:800; letter-spacing:-1px; margin:0; color:#111; }
     .dash-week { font-family:'DM Mono',monospace; font-size:11px; letter-spacing:0.2em; color:#aaa; text-transform:uppercase; margin-top:4px; }
     .section-title { font-family:'DM Mono',monospace; font-size:10px; letter-spacing:0.25em; text-transform:uppercase; color:#aaa; margin:20px 0 10px 0; }
-    
-    /* Day Pills */
     .day-pill-row { display:flex; gap:10px; justify-content:center; margin:0 0 8px 0; }
     .day-pill { display:flex; flex-direction:column; align-items:center; justify-content:center; flex:1; max-width:72px; height:68px; border-radius:14px; background:#f5f5f5; border:1.5px solid #e8e8e8; gap:2px; }
     .day-pill.active { background:#111; border-color:#111; }
@@ -76,46 +69,11 @@ def render_home():
     .day-check { font-size:18px; line-height:1; color:#111; }
     .day-pill.active .day-check { color:#fff; }
     .day-dot { width:6px; height:6px; border-radius:50%; background:#ddd; }
-
-    /* --- NEW STREAK BADGE STYLES --- */
-    .streak-container {
-        display: flex;
-        align-items: center;
-        background: #fff;
-        border: 1.5px solid #ebebeb;
-        border-radius: 20px;
-        padding: 12px 20px;
-        margin-top: 15px;
-    }
-    .streak-left { display: flex; align-items: center; gap: 15px; }
-    .streak-flame {
-        font-size: 28px;
-        background: #fff0e6;
-        width: 50px;
-        height: 50px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        border-radius: 12px;
-        border: 1px solid #ffd8bf;
-    }
-    .streak-info-title {
-        font-family: 'DM Sans', sans-serif;
-        font-weight: 700;
-        font-size: 16px;
-        margin: 0;
-        color: #111;
-    }
-    .streak-info-sub {
-        font-family: 'DM Mono', monospace;
-        font-size: 10px;
-        text-transform: uppercase;
-        letter-spacing: 0.1em;
-        color: #fa541c;
-        margin: 0;
-    }
-    
-    /* Workout Card & Others */
+    .streak-container { display:flex; align-items:center; background:#fff; border:1.5px solid #ebebeb; border-radius:20px; padding:12px 20px; margin-top:15px; }
+    .streak-left { display:flex; align-items:center; gap:15px; }
+    .streak-flame { font-size:28px; background:#fff0e6; width:50px; height:50px; display:flex; align-items:center; justify-content:center; border-radius:12px; border:1px solid #ffd8bf; }
+    .streak-info-title { font-family:'DM Sans',sans-serif; font-weight:700; font-size:16px; margin:0; color:#111; }
+    .streak-info-sub { font-family:'DM Mono',monospace; font-size:10px; text-transform:uppercase; letter-spacing:0.1em; color:#fa541c; margin:0; }
     .workout-card { background:#f5f5f5; border-radius:16px; padding:22px 24px; border:1.5px solid #e8e8e8; }
     .workout-card-name { font-family:'DM Mono',monospace; font-size:10px; letter-spacing:0.2em; text-transform:uppercase; color:#aaa; margin-bottom:6px; }
     .workout-card-title { font-family:'DM Sans',sans-serif; font-size:22px; font-weight:700; margin-bottom:14px; color:#111; }
@@ -128,20 +86,18 @@ def render_home():
 
     st.markdown('<div class="dash-wrap">', unsafe_allow_html=True)
 
-    # ── Header ──
     st.markdown(f"""
     <p class="dash-header">WORKOUTS</p>
     <p class="dash-week">Week of {week_start.strftime("%B %d, %Y")}</p>
     """, unsafe_allow_html=True)
 
-    # ── 7-Day Glance ──
     st.markdown('<p class="section-title">Days Active</p>', unsafe_allow_html=True)
 
-    # (Keep your existing active_dates logic here...)
     try:
         workouts = get_user_workouts(userId)
     except Exception:
         workouts = []
+
     active_dates = set()
     for w in workouts:
         if isinstance(w, dict):
@@ -154,8 +110,7 @@ def render_home():
                         elif isinstance(val, dt.date): active_dates.add(val)
                     except Exception: pass
                     break
-    
-    # Render Pills
+
     days = [today - dt.timedelta(days=i) for i in range(6, -1, -1)]
     pills = ""
     for d in days:
@@ -168,10 +123,9 @@ def render_home():
 
     st.markdown(f'<div class="day-pill-row">{pills}</div>', unsafe_allow_html=True)
 
-    # ── NEW STREAK BADGE MODULE ──
     if has_streak:
         st.markdown(f"""
-        <div class="streak-container" style="justify-content: center;">
+        <div class="streak-container" style="justify-content:center;">
             <div class="streak-left">
                 <div class="streak-flame">🔥</div>
                 <div>
@@ -184,7 +138,6 @@ def render_home():
 
     st.markdown("<br>---<br>", unsafe_allow_html=True)
 
-    # ── Layout: today left, PRs+tomorrow right ──
     routine_names = {"routine1": "Back & Biceps", "routine2": "Leg Day", "routine3": "Chest Day"}
     day_map       = {0: "routine1", 2: "routine2", 4: "routine3"}
 
@@ -201,10 +154,7 @@ def render_home():
                 exercises = []
             rname = routine_names.get(routine_id, "Workout")
             ex_rows = "".join([
-                f"""<div class="exercise-row">
-                    <span>{ex.get("Name", ex.get("name",""))}</span>
-                    <span class="exercise-meta">{ex.get("Sets", ex.get("sets",""))}×{ex.get("Reps", ex.get("reps",""))} reps</span>
-                </div>"""
+                f'<div class="exercise-row"><span>{ex.get("Name", ex.get("name",""))}</span><span>{ex.get("Sets", ex.get("sets",""))}×{ex.get("Reps", ex.get("reps",""))} reps</span></div>'
                 for ex in exercises
             ]) if exercises else '<div class="exercise-row" style="color:#bbb">No exercises found</div>'
             st.markdown(f"""
@@ -222,7 +172,6 @@ def render_home():
             </div>""", unsafe_allow_html=True)
 
     with col_r:
-        # PRs
         st.markdown('<p class="section-title">PRs</p>', unsafe_allow_html=True)
         st.markdown("""
         <div class="side-card" style="margin-bottom:14px">
@@ -230,11 +179,10 @@ def render_home():
             <div class="side-card-sub">Log workouts to<br>start tracking PRs</div>
         </div>""", unsafe_allow_html=True)
 
-        # Tomorrow
         st.markdown('<p class="section-title">Tomorrow</p>', unsafe_allow_html=True)
-        tomorrow   = today + dt.timedelta(days=1)
+        tomorrow    = today + dt.timedelta(days=1)
         tmr_routine = day_map.get(tomorrow.weekday())
-        tmr_name   = routine_names.get(tmr_routine, "Rest Day 🛋️") if tmr_routine else "Rest Day 🛋️"
+        tmr_name    = routine_names.get(tmr_routine, "Rest Day 🛋️") if tmr_routine else "Rest Day 🛋️"
         st.markdown(f"""
         <div class="side-card">
             <div class="side-card-label">Up Next</div>
@@ -257,12 +205,9 @@ def render_routines():
 
 def render_recommendations():
     st.header("Personalized Recommendations")
-    
-    # Assuming userId is defined globally or passed in
     if st.button("Generate New Routine"):
         with st.spinner("Consulting the AI trainer..."):
             advice = get_genai_advice(userId)
-            
             if advice:
                 st.subheader(f"Generated on {advice['timestamp']}")
                 st.markdown(advice['content'])
@@ -276,20 +221,24 @@ def render_milestones():
     render_milestones_page()
 
 
+def render_goals():
+    """Render the Goals tab."""
+    from goals_page import render_goals_page
+    render_goals_page()
+
+
 # ---------------- Application entry ----------------
 
 def main():
     """Wire navigation to the per-page renderers with navigation_module."""
-    
-
     mapping = {
         "Home":            render_home,
         "Log Workout":     render_log_workout,
         "Routines":        render_routines,
         "Recommendations": render_recommendations,
         "Milestones":      render_milestones,
+        "Goals":           render_goals,
     }
-
     nav.render_navigation(mapping)
 
 
