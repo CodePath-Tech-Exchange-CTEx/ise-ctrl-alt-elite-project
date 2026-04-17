@@ -8,12 +8,11 @@ Public functions:
 - render_navigation(mapping: dict, default: str = None) -> None
     Renders top tabs and calls mapping[tab_label]() for each tab.
 """
-
 from typing import Dict, Callable, List
 import streamlit as st
 
 # canonical list of navigation tabs used by the app
-_NAV_OPTIONS: List[str] = ["Home", "Log Workout", "Routines", "Recommendations", "Milestones"]
+_NAV_OPTIONS: List[str] = ["Home", "Log Workout", "Routines", "Recommendations", "Milestones", "Goals"]
 
 
 def get_nav_options() -> List[str]:
