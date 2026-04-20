@@ -16,7 +16,13 @@ from datetime import datetime
 # modules_test.py and other test files.
 # ============================================================
 
-import data_fetcher
+from data_fetcher import (
+    get_user_workouts,
+    get_user_milestones,
+    # ADD THESE TWO:
+    get_user_streak,
+    get_streak_badge_info 
+)
 
 # ============================================================
 # MOCK DATA
@@ -79,6 +85,16 @@ MOCK_MILESTONES_RAW = [
         "DateAchieved":  "2024-07-29",
     }
 ]
+
+# Add this helper to data_fetcher_test.py if it's missing
+def create_mock_workout(date_str):
+    """Helper to create a workout dict for testing."""
+    return {
+        "WorkoutID": "test-uuid",
+        "UserID": "user1",
+        "start_timestamp": f"{date_str} 10:00:00",
+        "date": date_str
+    }
 
 # ============================================================
 # TESTS — get_user_workouts
