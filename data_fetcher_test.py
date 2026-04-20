@@ -5,6 +5,7 @@
 #############################################################################
 
 import pytest
+import datetime as dt
 from unittest.mock import patch, MagicMock
 from datetime import datetime
 
@@ -239,3 +240,66 @@ class TestGetUserMilestones:
         with patch.object(data_fetcher, '_query', return_value=[]):
             result = data_fetcher.get_user_milestones("user1")
             assert result == []
+
+## --- Streak Logic Tests ---
+class testStreak:
+    def test_get_user_streak_no_workouts():
+        """Test that an empty workout list returns a 0 streak."""
+        with patch('data_fetcher.get_user_workouts') as mock_fetch:
+            mock_fetch.return_value = []
+            result = get_user_streak("user1")
+            assert result["streak_count"] == 0
+            assert result["has_streak"] is False
+
+    def test_get_user_streak_active_today():
+        """Test a 3-day streak including today."""
+        today = datetime.now().date()
+        d1 = (today).isoformat()
+        d2 = (today - dt.timedelta(days=1)).isoformat()
+        d3 = (today - dt.timedelta(days=2)).isoformat()
+        
+        mock_data = [create_mock_workout(d1), create_mock_workout(d2), create_mock_workout(d3)]
+        
+        with patch('data_fetcher.get_user_workouts') as mock_fetch:
+            mock_fetch.return_value = mock_data
+            result = get_user_streak("user1")
+            assert result["streak_count"] == 3
+            assert result["has_streak"] is True
+
+    def test_get_user_streak_broken_streak():
+        """Test that a gap in days breaks the streak."""
+        today = datetime.now().date()
+        d1 = (today).isoformat()
+        d3 = (today - dt.timedelta(days=2)).isoformat() # Gap on yesterday
+        
+        mock_data = [create_mock_workout(d1), create_mock_workout(d3)]
+        
+        with patch('data_fetcher.get_user_workouts') as mock_fetch:
+            mock_fetch.return_value = mock_data
+            result = get_user_streak("user1")
+            # Streak should only be 1 (today) because yesterday was missed
+            assert result["streak_count"] == 1
+
+    def test_get_user_streak_stale_streak():
+        """Test that if the last workout was 2 days ago, streak is 0."""
+        two_days_ago = (datetime.now().date() - dt.timedelta(days=2)).isoformat()
+        
+        with patch('data_fetcher.get_user_workouts') as mock_fetch:
+            mock_fetch.return_value = [create_mock_workout(two_days_ago)]
+            result = get_user_streak("user1")
+            assert result["streak_count"] == 0
+
+    ## --- Badge Logic Tests ---
+
+    @pytest.mark.parametrize("streak_count, expected_badge", [
+        (0, "On the Rise"),
+        (7, "Consistent Starter"),
+        (14, "Habit Former"),
+        (30, "Iron Will"),
+        (400, "Legendary Athlete"),
+    ])
+    def test_get_streak_badge_info(self, streak_count, expected_badge):
+        """Verify badge names map correctly to streak counts."""
+        # Note the 'self' above—this was the missing piece!
+        result = get_streak_badge_info(streak_count)
+        assert result == expected_badge
