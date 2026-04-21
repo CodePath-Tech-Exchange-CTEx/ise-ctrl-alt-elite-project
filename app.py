@@ -23,7 +23,9 @@ from data_fetcher import (
     get_user_sensor_data,
     get_user_workouts,
     get_user_milestones,
-    get_user_routines_all
+    get_user_routines_all,
+    get_user_streak,
+    get_streak_badge_info,
 )
 from routines_logic import RoutinesState
 
