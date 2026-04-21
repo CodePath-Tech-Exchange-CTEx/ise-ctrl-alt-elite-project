@@ -451,3 +451,240 @@ def get_streak_badge_info(streak_count):
     if streak_count >= 14:  return "Habit Former"
     if streak_count >= 7:   return "Consistent Starter"
     return "On the Rise"
+
+    # ============================================================
+# get_goals
+# ============================================================
+def get_goals(user_id, include_exercises=True):
+    """
+    Returns all goals for a user.
+    Input:  user_id (str), include_exercises (bool)
+    Output: list of goal dicts, optionally including goal_exercises
+    """
+    rows = _query(f"""
+        SELECT
+            GoalID,
+            UserID,
+            GoalTitle,
+            DurationType,
+            StartDate,
+            EndDate,
+            Status,
+            CreatedAt,
+            UpdatedAt
+        FROM `christian-stokes-hu.ISE.Goals`
+        WHERE UserID = '{user_id}'
+        ORDER BY CreatedAt DESC
+    """)
+
+    goals = []
+    for r in rows:
+        goal = {
+            "GoalID":       r.get("GoalID"),
+            "UserID":       r.get("UserID"),
+            "GoalTitle":    r.get("GoalTitle"),
+            "DurationType": r.get("DurationType"),
+            "StartDate":    str(r.get("StartDate", "")),
+            "EndDate":      str(r.get("EndDate", "")),
+            "Status":       r.get("Status", "active"),
+            "CreatedAt":    str(r.get("CreatedAt", "")),
+            "UpdatedAt":    str(r.get("UpdatedAt", "")),
+            "exercises":    [],
+        }
+        if include_exercises:
+            goal["exercises"] = get_goal_exercises(goal["GoalID"])
+        goals.append(goal)
+    return goals
+
+
+# ============================================================
+# get_goal_exercises
+# ============================================================
+def get_goal_exercises(goal_id):
+    """
+    Returns all exercises attached to a goal, including progress.
+    Input:  goal_id (str)
+    Output: list of dicts with target + completed fields
+    """
+    rows = _query(f"""
+        SELECT
+            ge.GoalExerciseID,
+            ge.GoalID,
+            ge.ExerciseID,
+            e.Name,
+            e.MuscleGroup,
+            ge.OrderIndex,
+            ge.TargetSets,
+            ge.TargetReps,
+            ge.TargetWeightValue,
+            ge.TargetWeightUnit,
+            ge.TargetDurationMinutes,
+            ge.TargetDistance,
+            ge.TargetDistanceUnit,
+            ge.WorkoutID,
+            ge.ProgressDate,
+            ge.CompletedSets,
+            ge.CompletedReps,
+            ge.CompletedWeightValue,
+            ge.CompletedWeightUnit,
+            ge.CompletedDurationMinutes,
+            ge.CompletedDistance
+        FROM `christian-stokes-hu.ISE.GoalExercises` AS ge
+        JOIN `christian-stokes-hu.ISE.Exercise` AS e
+          ON ge.ExerciseID = e.ExerciseID
+        WHERE ge.GoalID = '{goal_id}'
+        ORDER BY ge.OrderIndex ASC
+    """)
+    return [dict(r) for r in rows]
+
+
+# ============================================================
+# create_goal
+# ============================================================
+def create_goal(user_id, title, duration_type, start_date, end_date):
+    """
+    Creates a new goal in the database.
+    Input:  user_id, title, duration_type, start_date, end_date
+    Output: goal_id (str) if successful, None otherwise
+    """
+    if client is None:
+        return None
+
+    goal_id = str(uuid.uuid4())
+    now     = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+
+    rows = [{
+        "GoalID":       goal_id,
+        "UserID":       user_id,
+        "GoalTitle":    title,
+        "DurationType": duration_type,
+        "StartDate":    str(start_date),
+        "EndDate":      str(end_date),
+        "Status":       "active",
+        "CreatedAt":    now,
+        "UpdatedAt":    now,
+    }]
+
+    try:
+        errors = client.insert_rows_json("christian-stokes-hu.ISE.Goals", rows)
+        return goal_id if errors == [] else None
+    except Exception as e:
+        print(f"Error creating goal: {e}")
+        return None
+
+
+# ============================================================
+# add_goal_exercise
+# ============================================================
+def add_goal_exercise(goal_id, exercise_id, order_index=0,
+                      target_sets=None, target_reps=None,
+                      target_weight_value=None, target_weight_unit=None,
+                      target_duration_minutes=None, target_distance=None,
+                      target_distance_unit=None):
+    """
+    Adds an exercise to a goal with target metrics.
+    Input:  goal_id, exercise_id, order_index, target fields (all nullable)
+    Output: True if successful, False otherwise
+    """
+    if client is None:
+        return False
+
+    rows = [{
+        "GoalExerciseID":       str(uuid.uuid4()),
+        "GoalID":               goal_id,
+        "ExerciseID":           exercise_id,
+        "OrderIndex":           order_index,
+        "TargetSets":           target_sets,
+        "TargetReps":           target_reps,
+        "TargetWeightValue":    target_weight_value,
+        "TargetWeightUnit":     target_weight_unit,
+        "TargetDurationMinutes": target_duration_minutes,
+        "TargetDistance":       target_distance,
+        "TargetDistanceUnit":   target_distance_unit,
+        "WorkoutID":            None,
+        "ProgressDate":         None,
+        "CompletedSets":        None,
+        "CompletedReps":        None,
+        "CompletedWeightValue": None,
+        "CompletedWeightUnit":  None,
+        "CompletedDurationMinutes": None,
+        "CompletedDistance":    None,
+    }]
+
+    try:
+        errors = client.insert_rows_json("christian-stokes-hu.ISE.GoalExercises", rows)
+        return errors == []
+    except Exception as e:
+        print(f"Error adding goal exercise: {e}")
+        return False
+
+
+# ============================================================
+# update_goal_progress
+# ============================================================
+def update_goal_progress(goal_exercise_id, workout_id=None,
+                         completed_sets=None, completed_reps=None,
+                         completed_weight_value=None, completed_weight_unit=None,
+                         completed_duration_minutes=None, completed_distance=None):
+    """
+    Updates progress for a specific goal exercise.
+    Input:  goal_exercise_id, workout_id (optional), completed fields
+    Output: True if successful, False otherwise
+    """
+    if client is None:
+        return False
+
+    today = datetime.now().strftime('%Y-%m-%d')
+
+    updates = []
+    if completed_sets           is not None: updates.append(f"CompletedSets = {completed_sets}")
+    if completed_reps           is not None: updates.append(f"CompletedReps = {completed_reps}")
+    if completed_weight_value   is not None: updates.append(f"CompletedWeightValue = {completed_weight_value}")
+    if completed_weight_unit    is not None: updates.append(f"CompletedWeightUnit = '{completed_weight_unit}'")
+    if completed_duration_minutes is not None: updates.append(f"CompletedDurationMinutes = {completed_duration_minutes}")
+    if completed_distance       is not None: updates.append(f"CompletedDistance = {completed_distance}")
+    if workout_id               is not None: updates.append(f"WorkoutID = '{workout_id}'")
+    updates.append(f"ProgressDate = '{today}'")
+
+    if not updates:
+        return False
+
+    sql = f"""
+        UPDATE `christian-stokes-hu.ISE.GoalExercises`
+        SET {', '.join(updates)}
+        WHERE GoalExerciseID = '{goal_exercise_id}'
+    """
+
+    try:
+        client.query(sql).result()
+        return True
+    except Exception as e:
+        print(f"Error updating goal progress: {e}")
+        return False
+
+
+# ============================================================
+# update_goal_status
+# ============================================================
+def update_goal_status(goal_id, status):
+    """
+    Updates a goal's status (active | completed | archived).
+    Input:  goal_id (str), status (str)
+    Output: True if successful, False otherwise
+    """
+    if client is None:
+        return False
+
+    now = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+    sql = f"""
+        UPDATE `christian-stokes-hu.ISE.Goals`
+        SET Status = '{status}', UpdatedAt = '{now}'
+        WHERE GoalID = '{goal_id}'
+    """
+
+    try:
+        client.query(sql).result()
+        return True
+    except Exception as e:
+        print(f"Error updating goal status: {e}")
+        return False

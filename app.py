@@ -5,11 +5,9 @@
 
 import streamlit as st
 st.set_page_config(page_title="SDS Workout Tracker", layout="wide")
-import datetime as dt
-from datetime import datetime, date, timedelta
+
 from recs import get_genai_advice
 import routines_logic as logic
-from routines_logic import RoutinesState
 from routines_ui import render_routines_page
 from modules import (
     display_my_custom_component,
@@ -27,8 +25,9 @@ from data_fetcher import (
     get_user_milestones,
     get_user_routines_all,
     get_user_streak,
-    get_streak_badge_info
+    get_streak_badge_info,
 )
+from routines_logic import RoutinesState
 
 if "routines_state" not in st.session_state:
     st.session_state.routines_state = RoutinesState()
@@ -44,18 +43,15 @@ userId = st.session_state.userId
 # ---------------- Page renderers ----------------
 
 def render_home():
-    """Render the Home/Dashboard tab — now using live data fetcher for streaks."""
+    """Render the Home/Dashboard tab — with new Streak Badge module."""
     import datetime as dt
 
     today = dt.date.today()
     week_start = today - dt.timedelta(days=today.weekday())
 
-    # --- UPDATED: Fetching live streak data ---
-    streak_data = get_user_streak(userId)
-    streak_count = streak_data.get("streak_count", 0)
-    has_streak = streak_data.get("has_streak", False)
-    badge_name = get_streak_badge_info(streak_count)
-    # ------------------------------------------
+    streak_count = 12
+    has_streak = streak_count > 0
+    badge_name = "Habit Former" if streak_count >= 7 else "The Spark"
 
     st.markdown("""
     <style>
@@ -99,7 +95,6 @@ def render_home():
 
     st.markdown('<p class="section-title">Days Active</p>', unsafe_allow_html=True)
 
-    # Reuse the same workout fetch for the calendar display
     try:
         workouts = get_user_workouts(userId)
     except Exception:
@@ -108,12 +103,15 @@ def render_home():
     active_dates = set()
     for w in workouts:
         if isinstance(w, dict):
-            # The fetcher returns 'date' as a string 'YYYY-MM-DD'
-            val = w.get("date")
-            if val:
-                try:
-                    active_dates.add(dt.date.fromisoformat(val))
-                except Exception: pass
+            for k in ("date", "start_timestamp", "timestamp"):
+                val = w.get(k)
+                if val:
+                    try:
+                        if isinstance(val, str): active_dates.add(dt.date.fromisoformat(val[:10]))
+                        elif isinstance(val, dt.datetime): active_dates.add(val.date())
+                        elif isinstance(val, dt.date): active_dates.add(val)
+                    except Exception: pass
+                    break
 
     days = [today - dt.timedelta(days=i) for i in range(6, -1, -1)]
     pills = ""
@@ -127,7 +125,6 @@ def render_home():
 
     st.markdown(f'<div class="day-pill-row">{pills}</div>', unsafe_allow_html=True)
 
-    # Display the dynamic streak info
     if has_streak:
         st.markdown(f"""
         <div class="streak-container" style="justify-content:center;">
