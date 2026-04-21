@@ -344,26 +344,29 @@ class TestGetGoalExercises:
 class TestGetUserStreak:
 
     def test_no_data_returns_zero(self):
-        with patch.object(data_fetcher, '_query', return_value=[]):
-            result = get_user_streak("user1")
-            assert result["streak_count"] == 0
-            assert result["has_streak"] is False
+        with patch.object(data_fetcher, 'client', MagicMock()):
+            with patch.object(data_fetcher, '_query', return_value=[]):
+                result = get_user_streak("user1")
+                assert result["streak_count"] == 0
+                assert result["has_streak"] is False
 
     def test_returns_correct_streak(self):
         mock_row = [{"current_streak_count": 5}]
 
-        with patch.object(data_fetcher, '_query', return_value=mock_row):
-            result = get_user_streak("user1")
-            assert result["streak_count"] == 5
-            assert result["has_streak"] is True
+        with patch.object(data_fetcher, 'client', MagicMock()):
+            with patch.object(data_fetcher, '_query', return_value=mock_row):
+                result = get_user_streak("user1")
+                assert result["streak_count"] == 5
+                assert result["has_streak"] is True
 
     def test_handles_none_streak(self):
         mock_row = [{"current_streak_count": None}]
 
-        with patch.object(data_fetcher, '_query', return_value=mock_row):
-            result = get_user_streak("user1")
-            assert result["streak_count"] == 0
-            assert result["has_streak"] is False
+        with patch.object(data_fetcher, 'client', MagicMock()):
+            with patch.object(data_fetcher, '_query', return_value=mock_row):
+                result = get_user_streak("user1")
+                assert result["streak_count"] == 0
+                assert result["has_streak"] is False
 
 # ============================================================
 # TESTS — get_streak_badge_info
