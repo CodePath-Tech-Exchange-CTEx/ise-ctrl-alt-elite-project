@@ -15,7 +15,7 @@ from datetime import datetime
 # replacing the entire streamlit module, which would break
 # modules_test.py and other test files.
 # ============================================================
-
+import data_fetcher
 from data_fetcher import (
     get_user_workouts,
     get_user_milestones,
