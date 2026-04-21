@@ -1,7 +1,7 @@
 #############################################################################
 # goals_page.py
 # Displays a user's fitness goals with progress rings and a form to add new
-# goals. Wired to get_goals() and get_goal_exercises() from data_fetcher.py.
+# goals. Uses get_goals() and get_goal_exercises() from data_fetcher.py.
 #############################################################################
 
 import streamlit as st
@@ -33,19 +33,18 @@ def _inject_styles():
 
 def _progress_ring_svg(pct, size=120, color="#111"):
     """Returns an SVG donut ring showing the given percentage (0-100)."""
-    r = size * 0.38
-    cx = cy = size / 2
+    r             = size * 0.38
+    cx = cy       = size / 2
     circumference = 2 * math.pi * r
-    dash = circumference * (pct / 100)
-    gap  = circumference - dash
-    stroke_bg  = "#e8e8e8"
-    stroke_w   = size * 0.09
-    font_size  = size * 0.18
+    dash          = circumference * (pct / 100)
+    gap           = circumference - dash
+    stroke_w      = size * 0.09
+    font_size     = size * 0.18
 
     return f"""
     <svg width="{size}" height="{size}" viewBox="0 0 {size} {size}">
       <circle cx="{cx}" cy="{cy}" r="{r}"
-        fill="none" stroke="{stroke_bg}" stroke-width="{stroke_w}"/>
+        fill="none" stroke="#e8e8e8" stroke-width="{stroke_w}"/>
       <circle cx="{cx}" cy="{cy}" r="{r}"
         fill="none" stroke="{color}" stroke-width="{stroke_w}"
         stroke-dasharray="{dash:.2f} {gap:.2f}"
@@ -67,15 +66,15 @@ def _calc_progress(exercises):
     for ex in exercises:
         target   = ex.get("TargetReps") or ex.get("TargetSets") or ex.get("TargetDurationMinutes") or 1
         achieved = ex.get("CompletedReps") or ex.get("CompletedSets") or ex.get("CompletedDurationMinutes") or 0
-        total += target
-        done  += min(achieved, target)
+        total   += target
+        done    += min(achieved, target)
     return round((done / total) * 100) if total > 0 else 0
 
 
 def _ring_color(pct):
-    if pct >= 80: return "#3B6D11"   # green
-    if pct >= 50: return "#BA7517"   # amber
-    return "#111"                     # default dark
+    if pct >= 80: return "#3B6D11"
+    if pct >= 50: return "#BA7517"
+    return "#111"
 
 
 def render_goals_page():
@@ -90,43 +89,34 @@ def render_goals_page():
     st.markdown("<br>", unsafe_allow_html=True)
 
     # ── Fetch goals ──
-    # TODO: replace dummy data with get_goals(user_id) once implemented
     try:
-        from data_fetcher import get_goals, get_goal_exercises
+        from data_fetcher import get_goals, get_goal_exercises, create_goal, add_goal_exercise
         goals = get_goals(user_id, include_exercises=True)
+        has_real_functions = True
     except (ImportError, AttributeError):
-        # Dummy data until get_goals() is implemented
+        has_real_functions = False
         goals = [
             {
-                "GoalID": "goal1",
-                "GoalTitle": "Build arm strength",
-                "DurationType": "monthly",
-                "Status": "active",
-                "StartDate": "2026-04-01",
-                "EndDate": "2026-04-30",
+                "GoalID": "goal1", "GoalTitle": "Build arm strength",
+                "DurationType": "monthly", "Status": "active",
+                "StartDate": "2026-04-01", "EndDate": "2026-04-30",
                 "exercises": [
                     {"Name": "Bicep Curls",  "TargetReps": 12, "CompletedReps": 10},
                     {"Name": "Hammer Curls", "TargetReps": 10, "CompletedReps": 10},
                 ]
             },
             {
-                "GoalID": "goal2",
-                "GoalTitle": "Improve leg day",
-                "DurationType": "weekly",
-                "Status": "active",
-                "StartDate": "2026-04-14",
-                "EndDate": "2026-04-20",
+                "GoalID": "goal2", "GoalTitle": "Improve leg day",
+                "DurationType": "weekly", "Status": "active",
+                "StartDate": "2026-04-14", "EndDate": "2026-04-20",
                 "exercises": [
                     {"Name": "Squat", "TargetReps": 10, "CompletedReps": 5},
                 ]
             },
             {
-                "GoalID": "goal3",
-                "GoalTitle": "April chest goal",
-                "DurationType": "monthly",
-                "Status": "completed",
-                "StartDate": "2026-04-01",
-                "EndDate": "2026-04-30",
+                "GoalID": "goal3", "GoalTitle": "April chest goal",
+                "DurationType": "monthly", "Status": "completed",
+                "StartDate": "2026-04-01", "EndDate": "2026-04-30",
                 "exercises": [
                     {"Name": "Bench Press", "TargetReps": 8, "CompletedReps": 8},
                 ]
@@ -144,7 +134,6 @@ def render_goals_page():
         <div class="empty-state">No active goals — add one below!</div>
         """, unsafe_allow_html=True)
     else:
-        # Show up to 3 rings per row
         chunks = [active_goals[i:i+3] for i in range(0, len(active_goals), 3)]
         for chunk in chunks:
             cols = st.columns(len(chunk))
@@ -164,17 +153,16 @@ def render_goals_page():
                         f'<p class="ring-label">{goal.get("DurationType","")}</p>',
                         unsafe_allow_html=True
                     )
-                    # To Dos card
                     if exercises:
                         rows = ""
                         for ex in exercises:
-                            name    = ex.get("Name", ex.get("ExerciseID", ""))
-                            target  = ex.get("TargetReps") or ex.get("TargetSets") or ex.get("TargetDurationMinutes")
-                            achieved= ex.get("CompletedReps") or ex.get("CompletedSets") or ex.get("CompletedDurationMinutes") or 0
-                            unit    = "reps" if ex.get("TargetReps") else ("sets" if ex.get("TargetSets") else "min")
-                            done    = target and achieved >= target
-                            cls     = "todo-done" if done else ""
-                            rows   += f'<div class="todo-row"><span class="{cls}">{name}</span><span class="{cls}">{target} {unit}</span></div>'
+                            name     = ex.get("Name", ex.get("ExerciseID", ""))
+                            target   = ex.get("TargetReps") or ex.get("TargetSets") or ex.get("TargetDurationMinutes")
+                            achieved = ex.get("CompletedReps") or ex.get("CompletedSets") or ex.get("CompletedDurationMinutes") or 0
+                            unit     = "reps" if ex.get("TargetReps") else ("sets" if ex.get("TargetSets") else "min")
+                            done     = target and achieved >= target
+                            cls      = "todo-done" if done else ""
+                            rows    += f'<div class="todo-row"><span class="{cls}">{name}</span><span class="{cls}">{target} {unit}</span></div>'
                         st.markdown(f"""
                         <div class="todo-card">
                             <div class="todo-title">To Dos</div>
@@ -182,7 +170,7 @@ def render_goals_page():
                         </div>
                         """, unsafe_allow_html=True)
 
-    # ── Archived / completed ──
+    # ── Past goals ──
     if other_goals:
         st.markdown("<br>", unsafe_allow_html=True)
         st.markdown('<p class="section-title">Past Goals</p>', unsafe_allow_html=True)
@@ -224,17 +212,44 @@ def render_goals_page():
             end_date = st.date_input("End date")
 
         st.markdown("**Exercises**")
-        ex1 = st.text_input("Exercise 1", placeholder="e.g. Bicep Curls")
+        ex1_name = st.text_input("Exercise name", placeholder="e.g. Bicep Curls")
         col_r, col_s, col_w = st.columns(3)
-        with col_r: ex1_reps = st.number_input("Reps",  min_value=0, value=10, key="g_r1")
-        with col_s: ex1_sets = st.number_input("Sets",  min_value=0, value=3,  key="g_s1")
-        with col_w: ex1_wt   = st.number_input("Weight (lbs)", min_value=0.0, value=0.0, key="g_w1")
+        with col_r: ex1_reps = st.number_input("Target reps",  min_value=0, value=10, key="g_r1")
+        with col_s: ex1_sets = st.number_input("Target sets",  min_value=0, value=3,  key="g_s1")
+        with col_w: ex1_wt   = st.number_input("Target weight (lbs)", min_value=0.0, value=0.0, key="g_w1")
 
         submitted = st.form_submit_button("Submit Goal", use_container_width=True, type="primary")
         if submitted:
             if goal_title.strip():
-                # TODO: replace with create_goal() once implemented by teammate
-                st.success(f"Goal '{goal_title}' added! (DB write pending teammate's create_goal() method)")
+                if has_real_functions:
+                    goal_id = create_goal(
+                        user_id=user_id,
+                        title=goal_title.strip(),
+                        duration_type=duration_type,
+                        start_date=str(start_date),
+                        end_date=str(end_date),
+                    )
+                    if goal_id and ex1_name.strip():
+                        # Look up exercise ID by name
+                        from data_fetcher import _query
+                        ex_rows = _query(f"""
+                            SELECT ExerciseID FROM `christian-stokes-hu.ISE.Exercise`
+                            WHERE LOWER(Name) = LOWER('{ex1_name.strip()}')
+                            LIMIT 1
+                        """)
+                        if ex_rows:
+                            add_goal_exercise(
+                                goal_id=goal_id,
+                                exercise_id=ex_rows[0]["ExerciseID"],
+                                target_reps=int(ex1_reps) if ex1_reps else None,
+                                target_sets=int(ex1_sets) if ex1_sets else None,
+                                target_weight_value=float(ex1_wt) if ex1_wt else None,
+                                target_weight_unit="lbs",
+                            )
+                    st.success(f"Goal '{goal_title}' saved!")
+                    st.rerun()
+                else:
+                    st.success(f"Goal '{goal_title}' added! (DB write pending)")
             else:
                 st.error("Please enter a goal title.")
 

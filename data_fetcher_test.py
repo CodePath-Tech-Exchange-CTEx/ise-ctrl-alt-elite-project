@@ -9,20 +9,8 @@ import datetime as dt
 from unittest.mock import patch, MagicMock
 from datetime import datetime
 
-# ============================================================
-# MOCK SETUP
-# We mock at the function level using patch.object instead of
-# replacing the entire streamlit module, which would break
-# modules_test.py and other test files.
-# ============================================================
 import data_fetcher
-from data_fetcher import (
-    get_user_workouts,
-    get_user_milestones,
-    # ADD THESE TWO:
-    get_user_streak,
-    get_streak_badge_info 
-)
+from data_fetcher import get_user_streak, get_streak_badge_info
 
 # ============================================================
 # MOCK DATA
@@ -86,14 +74,53 @@ MOCK_MILESTONES_RAW = [
     }
 ]
 
-# Add this helper to data_fetcher_test.py if it's missing
+MOCK_GOALS_RAW = [
+    {
+        "GoalID":       "goal1",
+        "UserID":       "user1",
+        "GoalTitle":    "Build arm strength",
+        "DurationType": "monthly",
+        "StartDate":    "2026-04-01",
+        "EndDate":      "2026-04-30",
+        "Status":       "active",
+        "CreatedAt":    "2026-04-01 00:00:00",
+        "UpdatedAt":    "2026-04-01 00:00:00",
+    }
+]
+
+MOCK_GOAL_EXERCISES_RAW = [
+    {
+        "GoalExerciseID":  "ge1",
+        "GoalID":          "goal1",
+        "ExerciseID":      "exercise1",
+        "Name":            "Bicep Curls",
+        "MuscleGroup":     "Biceps",
+        "OrderIndex":      1,
+        "TargetSets":      4,
+        "TargetReps":      12,
+        "TargetWeightValue": 35.0,
+        "TargetWeightUnit":  "lbs",
+        "TargetDurationMinutes": None,
+        "TargetDistance":  None,
+        "TargetDistanceUnit": None,
+        "WorkoutID":       None,
+        "ProgressDate":    None,
+        "CompletedSets":   3,
+        "CompletedReps":   12,
+        "CompletedWeightValue": 30.0,
+        "CompletedWeightUnit":  "lbs",
+        "CompletedDurationMinutes": None,
+        "CompletedDistance": None,
+    }
+]
+
 def create_mock_workout(date_str):
-    """Helper to create a workout dict for testing."""
+    """Helper to create a workout dict for streak testing."""
     return {
-        "WorkoutID": "test-uuid",
-        "UserID": "user1",
+        "WorkoutID":       "test-uuid",
+        "UserID":          "user1",
         "start_timestamp": f"{date_str} 10:00:00",
-        "date": date_str
+        "date":            date_str,
     }
 
 # ============================================================
@@ -186,11 +213,9 @@ class TestGetUserSensorData:
 class TestGetGenaiAdvice:
     def test_returns_dict(self):
         with patch.object(data_fetcher, 'get_user_workouts', return_value=[]):
-            with patch('data_fetcher.get_genai_advice', wraps=data_fetcher.get_genai_advice):
-                # patch recs import to fail so fallback runs
-                with patch.dict('sys.modules', {'recs': None}):
-                    result = data_fetcher.get_genai_advice("user1")
-                    assert isinstance(result, dict)
+            with patch.dict('sys.modules', {'recs': None}):
+                result = data_fetcher.get_genai_advice("user1")
+                assert isinstance(result, dict)
 
     def test_has_required_keys(self):
         with patch.object(data_fetcher, 'get_user_workouts', return_value=[]):
@@ -257,65 +282,112 @@ class TestGetUserMilestones:
             result = data_fetcher.get_user_milestones("user1")
             assert result == []
 
-## --- Streak Logic Tests ---
-class testStreak:
-    def test_get_user_streak_no_workouts():
-        """Test that an empty workout list returns a 0 streak."""
-        with patch('data_fetcher.get_user_workouts') as mock_fetch:
-            mock_fetch.return_value = []
+# ============================================================
+# TESTS — get_goals
+# ============================================================
+class TestGetGoals:
+    def test_returns_list(self):
+        with patch.object(data_fetcher, '_query', return_value=MOCK_GOALS_RAW):
+            with patch.object(data_fetcher, 'get_goal_exercises', return_value=[]):
+                result = data_fetcher.get_goals("user1", include_exercises=False)
+                assert isinstance(result, list)
+
+    def test_returns_correct_count(self):
+        with patch.object(data_fetcher, '_query', return_value=MOCK_GOALS_RAW):
+            with patch.object(data_fetcher, 'get_goal_exercises', return_value=[]):
+                result = data_fetcher.get_goals("user1", include_exercises=False)
+                assert len(result) == 1
+
+    def test_has_required_keys(self):
+        with patch.object(data_fetcher, '_query', return_value=MOCK_GOALS_RAW):
+            with patch.object(data_fetcher, 'get_goal_exercises', return_value=[]):
+                result = data_fetcher.get_goals("user1", include_exercises=False)
+                required = {"GoalID", "GoalTitle", "DurationType", "Status",
+                            "StartDate", "EndDate", "exercises"}
+                assert required.issubset(result[0].keys())
+
+    def test_returns_empty_when_no_goals(self):
+        with patch.object(data_fetcher, '_query', return_value=[]):
+            result = data_fetcher.get_goals("user1")
+            assert result == []
+
+    def test_includes_exercises_when_flag_true(self):
+        with patch.object(data_fetcher, '_query', return_value=MOCK_GOALS_RAW):
+            with patch.object(data_fetcher, 'get_goal_exercises',
+                              return_value=MOCK_GOAL_EXERCISES_RAW) as mock_ex:
+                result = data_fetcher.get_goals("user1", include_exercises=True)
+                mock_ex.assert_called_once()
+                assert len(result[0]["exercises"]) == 1
+
+# ============================================================
+# TESTS — get_goal_exercises
+# ============================================================
+class TestGetGoalExercises:
+    def test_returns_list(self):
+        with patch.object(data_fetcher, '_query', return_value=MOCK_GOAL_EXERCISES_RAW):
+            result = data_fetcher.get_goal_exercises("goal1")
+            assert isinstance(result, list)
+
+    def test_returns_correct_count(self):
+        with patch.object(data_fetcher, '_query', return_value=MOCK_GOAL_EXERCISES_RAW):
+            result = data_fetcher.get_goal_exercises("goal1")
+            assert len(result) == 1
+
+    def test_returns_empty_when_no_exercises(self):
+        with patch.object(data_fetcher, '_query', return_value=[]):
+            result = data_fetcher.get_goal_exercises("goal1")
+            assert result == []
+
+# ============================================================
+# TESTS — get_user_streak
+# ============================================================
+class TestGetUserStreak:
+    def test_no_workouts_returns_zero(self):
+        with patch.object(data_fetcher, 'get_user_workouts', return_value=[]):
             result = get_user_streak("user1")
             assert result["streak_count"] == 0
             assert result["has_streak"] is False
 
-    def test_get_user_streak_active_today():
-        """Test a 3-day streak including today."""
+    def test_active_streak_today(self):
         today = datetime.now().date()
-        d1 = (today).isoformat()
-        d2 = (today - dt.timedelta(days=1)).isoformat()
-        d3 = (today - dt.timedelta(days=2)).isoformat()
-        
-        mock_data = [create_mock_workout(d1), create_mock_workout(d2), create_mock_workout(d3)]
-        
-        with patch('data_fetcher.get_user_workouts') as mock_fetch:
-            mock_fetch.return_value = mock_data
+        mock_data = [
+            create_mock_workout(today.isoformat()),
+            create_mock_workout((today - dt.timedelta(days=1)).isoformat()),
+            create_mock_workout((today - dt.timedelta(days=2)).isoformat()),
+        ]
+        with patch.object(data_fetcher, 'get_user_workouts', return_value=mock_data):
             result = get_user_streak("user1")
             assert result["streak_count"] == 3
             assert result["has_streak"] is True
 
-    def test_get_user_streak_broken_streak():
-        """Test that a gap in days breaks the streak."""
+    def test_broken_streak(self):
         today = datetime.now().date()
-        d1 = (today).isoformat()
-        d3 = (today - dt.timedelta(days=2)).isoformat() # Gap on yesterday
-        
-        mock_data = [create_mock_workout(d1), create_mock_workout(d3)]
-        
-        with patch('data_fetcher.get_user_workouts') as mock_fetch:
-            mock_fetch.return_value = mock_data
+        mock_data = [
+            create_mock_workout(today.isoformat()),
+            create_mock_workout((today - dt.timedelta(days=2)).isoformat()),
+        ]
+        with patch.object(data_fetcher, 'get_user_workouts', return_value=mock_data):
             result = get_user_streak("user1")
-            # Streak should only be 1 (today) because yesterday was missed
             assert result["streak_count"] == 1
 
-    def test_get_user_streak_stale_streak():
-        """Test that if the last workout was 2 days ago, streak is 0."""
+    def test_stale_streak(self):
         two_days_ago = (datetime.now().date() - dt.timedelta(days=2)).isoformat()
-        
-        with patch('data_fetcher.get_user_workouts') as mock_fetch:
-            mock_fetch.return_value = [create_mock_workout(two_days_ago)]
+        with patch.object(data_fetcher, 'get_user_workouts',
+                          return_value=[create_mock_workout(two_days_ago)]):
             result = get_user_streak("user1")
             assert result["streak_count"] == 0
 
-    ## --- Badge Logic Tests ---
-
+# ============================================================
+# TESTS — get_streak_badge_info
+# ============================================================
+class TestGetStreakBadgeInfo:
     @pytest.mark.parametrize("streak_count, expected_badge", [
-        (0, "On the Rise"),
-        (7, "Consistent Starter"),
-        (14, "Habit Former"),
-        (30, "Iron Will"),
+        (0,   "On the Rise"),
+        (7,   "Consistent Starter"),
+        (14,  "Habit Former"),
+        (30,  "Iron Will"),
         (400, "Legendary Athlete"),
     ])
-    def test_get_streak_badge_info(self, streak_count, expected_badge):
-        """Verify badge names map correctly to streak counts."""
-        # Note the 'self' above—this was the missing piece!
+    def test_badge_names(self, streak_count, expected_badge):
         result = get_streak_badge_info(streak_count)
         assert result == expected_badge
