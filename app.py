@@ -48,10 +48,12 @@ def render_home():
 
     today = dt.date.today()
     week_start = today - dt.timedelta(days=today.weekday())
-
-    streak_count = 12
-    has_streak = streak_count > 0
-    badge_name = "Habit Former" if streak_count >= 7 else "The Spark"
+   # --- UPDATED: Fetching live streak data ---
+    streak_data = get_user_streak(userId)
+    streak_count = streak_data.get("streak_count", 0)
+    has_streak = streak_data.get("has_streak", False)
+    badge_name = get_streak_badge_info(streak_count)
+    # ------------------------------------------
 
     st.markdown("""
     <style>
