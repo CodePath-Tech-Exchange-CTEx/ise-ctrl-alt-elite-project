@@ -3,6 +3,7 @@ from google.cloud import bigquery
 from google.oauth2 import service_account
 import uuid
 from datetime import datetime
+import datetime as dt
 from google.api_core import exceptions
 from gcp_utils import get_gcp_credentials
 from gcp_utils import get_bigquery_client
@@ -397,3 +398,56 @@ def get_user_routines_all(user_id):
         })
 
     return routines
+
+# ============================================================
+# get_user_streak
+# ============================================================
+def get_user_streak(user_id):
+    """
+    Calculates the current consecutive day streak for a user.
+    Output: dict with 'streak_count' (int) and 'has_streak' (bool)
+    """
+    workouts = get_user_workouts(user_id)
+    if not workouts:
+        return {"streak_count": 0, "has_streak": False}
+
+    # Extract unique dates and sort them (newest first)
+    # Note: start_timestamp[:10] gives us 'YYYY-MM-DD'
+    active_dates = sorted({w['start_timestamp'][:10] for w in workouts}, reverse=True)
+    active_dates = [datetime.strptime(d, "%Y-%m-%d").date() for d in active_dates]
+
+    today = datetime.now().date()
+    yesterday = today - dt.timedelta(days=1)
+    
+    # If they haven't worked out today OR yesterday, the streak is dead
+    if active_dates[0] < yesterday:
+        return {"streak_count": 0, "has_streak": False}
+
+    streak = 0
+    current_check = active_dates[0]
+
+    for date in active_dates:
+        # If the date is what we expect (no gap), increment
+        if date == current_check:
+            streak += 1
+            current_check -= dt.timedelta(days=1)
+        else:
+            # Found a gap!
+            break
+
+    return {
+        "streak_count": streak,
+        "has_streak": streak > 0
+    }
+
+# ============================================================
+# get_streak_badge_info
+# ============================================================
+def get_streak_badge_info(streak_count):
+    """Returns a string name for the badge based on the count."""
+    if streak_count >= 365: return "Legendary Athlete"
+    if streak_count >= 90:  return "Elite Performer"
+    if streak_count >= 30:  return "Iron Will"
+    if streak_count >= 14:  return "Habit Former"
+    if streak_count >= 7:   return "Consistent Starter"
+    return "On the Rise"

@@ -1,5 +1,5 @@
 import streamlit as st
-from data_fetcher import get_user_milestones, get_user_workouts
+from data_fetcher import get_user_milestones, get_user_workouts, get_user_streak
 
 def _inject_styles():
     st.markdown("""
@@ -70,7 +70,9 @@ def render_milestones_page():
     st.markdown('<div class="ms-wrap"><p class="section-title">Streak Achievements</p></div>', unsafe_allow_html=True)
 
     # Logic for badges
-    user_streak = 12  # Mocked
+    streak_data = get_user_streak(user_id)
+    user_streak = streak_data["streak_count"] # Now dynamically pulled from DB!
+    
     streak_milestones = [
         {"days": 7, "label": "7 Days", "icon": "🌱"},
         {"days": 14, "label": "14 Days", "icon": "🔥"},
