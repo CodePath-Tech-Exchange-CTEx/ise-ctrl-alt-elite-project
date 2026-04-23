@@ -368,6 +368,21 @@ class TestGetUserStreak:
                 assert result["streak_count"] == 0
                 assert result["has_streak"] is False
 
+    def test_query_uses_user_id_parameter(self):
+        with patch.object(data_fetcher, 'client', MagicMock()):
+            with patch.object(data_fetcher, '_query', return_value=[]) as mock_query:
+                get_user_streak("user1")
+
+                sql_query = mock_query.call_args[0][0]
+                job_config = mock_query.call_args[0][1]
+                params = job_config.query_parameters
+
+                assert "@user_id" in sql_query
+                assert "user1" not in sql_query
+                assert len(params) == 1
+                assert params[0].name == "user_id"
+                assert params[0].value == "user1"
+
 # ============================================================
 # TESTS — get_streak_badge_info
 # ============================================================
