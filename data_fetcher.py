@@ -399,60 +399,169 @@ def get_user_routines_all(user_id):
 
     return routines
 
+
 # ============================================================
 # get_user_streak
 # ============================================================
 def get_user_streak(user_id):
     """
-    Calculates the current consecutive day streak for a user.
+    Gets the user's current streak directly from the user_streaks table.
     Output: dict with 'streak_count' (int) and 'has_streak' (bool)
     """
-    workouts = get_user_workouts(user_id)
-    if not workouts:
+    if client is None:
         return {"streak_count": 0, "has_streak": False}
 
-    # Extract unique dates and sort them (newest first)
-    # Note: start_timestamp[:10] gives us 'YYYY-MM-DD'
-    active_dates = sorted({w['start_timestamp'][:10] for w in workouts}, reverse=True)
-    active_dates = [datetime.strptime(d, "%Y-%m-%d").date() for d in active_dates]
+    query = """
+        SELECT
+            current_streak_count,
+            longest_streak_record,
+            last_log_date,
+            rest_days_used_in_window,
+            status
+        FROM `christian-stokes-hu.ISE.user_streaks`
+        WHERE user_id = @user_id
+        LIMIT 1
+    """
 
-    today = datetime.now().date()
-    yesterday = today - dt.timedelta(days=1)
-    
-    # If they haven't worked out today OR yesterday, the streak is dead
-    if active_dates[0] < yesterday:
+    job_config = bigquery.QueryJobConfig(
+        query_parameters=[
+            bigquery.ScalarQueryParameter("user_id", "STRING", user_id)
+        ]
+    )
+
+    rows = _query(query, job_config)
+
+    # If user has no streak record yet
+    if not rows:
         return {"streak_count": 0, "has_streak": False}
 
-    streak = 0
-    current_check = active_dates[0]
-
-    for date in active_dates:
-        # If the date is what we expect (no gap), increment
-        if date == current_check:
-            streak += 1
-            current_check -= dt.timedelta(days=1)
-        else:
-            # Found a gap!
-            break
+    row = rows[0]
+    streak_count = row.get("current_streak_count", 0) or 0
 
     return {
-        "streak_count": streak,
-        "has_streak": streak > 0
+        "streak_count": streak_count,
+        "has_streak": streak_count > 0
     }
+
+
+# ============================================================
+# get_user_streak_config
+# ============================================================
+def get_user_streak_config(user_id):
+    """
+    Gets the user's streak rules (plan).
+    Output: dict with workout goal, rest limit, and start day
+    """
+    if client is None:
+        return None
+
+    query = """
+        SELECT
+            weekly_workout_goal,
+            weekly_rest_limit,
+            plan_start_day
+        FROM `christian-stokes-hu.ISE.user_streak_configs`
+        WHERE user_id = @user_id
+        LIMIT 1
+    """
+
+    job_config = bigquery.QueryJobConfig(
+        query_parameters=[
+            bigquery.ScalarQueryParameter("user_id", "STRING", user_id)
+        ]
+    )
+
+    rows = _query(query, job_config)
+
+    if not rows:
+        return None
+
+    row = rows[0]
+
+    return {
+        "weekly_goal": row.get("weekly_workout_goal"),
+        "rest_limit": row.get("weekly_rest_limit"),
+        "plan_start_day": row.get("plan_start_day")
+    }
+
+
+# ============================================================
+# get_user_activity_ledger
+# ============================================================
+def get_user_activity_ledger(user_id, limit=20):
+    """
+    Gets recent activity history (workout or rest days).
+    Output: list of events
+    """
+    if client is None:
+        return []
+
+    query = f"""
+        SELECT
+            entry_type,
+            logged_at
+        FROM `christian-stokes-hu.ISE.activity_ledger`
+        WHERE user_id = @user_id
+        ORDER BY logged_at DESC
+        LIMIT {limit}
+    """
+
+    job_config = bigquery.QueryJobConfig(
+        query_parameters=[
+            bigquery.ScalarQueryParameter("user_id", "STRING", user_id)
+        ]
+    )
+
+    return _query(query, job_config)
+
+
+# ============================================================
+# get_user_achievements
+# ============================================================
+def get_user_achievements(user_id):
+    """
+    Returns streak-based achievements (badges).
+    Output: list of achievements with unlocked status
+    """
+    streak_data = get_user_streak(user_id)
+    streak_count = streak_data.get("streak_count", 0)
+
+    thresholds = [7, 14, 30, 90, 365]
+    achievements = []
+
+    for t in thresholds:
+        achievements.append({
+            "name": f"{t}-Day Streak",
+            "threshold": t,
+            "unlocked": streak_count >= t
+        })
+
+    return achievements
+
 
 # ============================================================
 # get_streak_badge_info
 # ============================================================
 def get_streak_badge_info(streak_count):
-    """Returns a string name for the badge based on the count."""
-    if streak_count >= 365: return "Legendary Athlete"
-    if streak_count >= 90:  return "Elite Performer"
-    if streak_count >= 30:  return "Iron Will"
-    if streak_count >= 14:  return "Habit Former"
-    if streak_count >= 7:   return "Consistent Starter"
+    """
+    Returns a string name for the badge based on the streak count.
+    """
+
+    if streak_count >= 365:
+        return "Legendary Athlete"
+    if streak_count >= 90:
+        return "Elite Performer"
+    if streak_count >= 30:
+        return "Iron Will"
+    if streak_count >= 14:
+        return "Habit Former"
+    if streak_count >= 7:
+        return "Consistent Starter"
+
     return "On the Rise"
 
-    # ============================================================
+
+# ============================================================
 # get_goals
 # ============================================================
 def get_goals(user_id, include_exercises=True):

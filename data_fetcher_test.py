@@ -339,43 +339,49 @@ class TestGetGoalExercises:
             assert result == []
 
 # ============================================================
-# TESTS — get_user_streak
+# TESTS — get_user_streak (UPDATED FOR DB VERSION)
 # ============================================================
 class TestGetUserStreak:
-    def test_no_workouts_returns_zero(self):
-        with patch.object(data_fetcher, 'get_user_workouts', return_value=[]):
-            result = get_user_streak("user1")
-            assert result["streak_count"] == 0
-            assert result["has_streak"] is False
 
-    def test_active_streak_today(self):
-        today = datetime.now().date()
-        mock_data = [
-            create_mock_workout(today.isoformat()),
-            create_mock_workout((today - dt.timedelta(days=1)).isoformat()),
-            create_mock_workout((today - dt.timedelta(days=2)).isoformat()),
-        ]
-        with patch.object(data_fetcher, 'get_user_workouts', return_value=mock_data):
-            result = get_user_streak("user1")
-            assert result["streak_count"] == 3
-            assert result["has_streak"] is True
+    def test_no_data_returns_zero(self):
+        with patch.object(data_fetcher, 'client', MagicMock()):
+            with patch.object(data_fetcher, '_query', return_value=[]):
+                result = get_user_streak("user1")
+                assert result["streak_count"] == 0
+                assert result["has_streak"] is False
 
-    def test_broken_streak(self):
-        today = datetime.now().date()
-        mock_data = [
-            create_mock_workout(today.isoformat()),
-            create_mock_workout((today - dt.timedelta(days=2)).isoformat()),
-        ]
-        with patch.object(data_fetcher, 'get_user_workouts', return_value=mock_data):
-            result = get_user_streak("user1")
-            assert result["streak_count"] == 1
+    def test_returns_correct_streak(self):
+        mock_row = [{"current_streak_count": 5}]
 
-    def test_stale_streak(self):
-        two_days_ago = (datetime.now().date() - dt.timedelta(days=2)).isoformat()
-        with patch.object(data_fetcher, 'get_user_workouts',
-                          return_value=[create_mock_workout(two_days_ago)]):
-            result = get_user_streak("user1")
-            assert result["streak_count"] == 0
+        with patch.object(data_fetcher, 'client', MagicMock()):
+            with patch.object(data_fetcher, '_query', return_value=mock_row):
+                result = get_user_streak("user1")
+                assert result["streak_count"] == 5
+                assert result["has_streak"] is True
+
+    def test_handles_none_streak(self):
+        mock_row = [{"current_streak_count": None}]
+
+        with patch.object(data_fetcher, 'client', MagicMock()):
+            with patch.object(data_fetcher, '_query', return_value=mock_row):
+                result = get_user_streak("user1")
+                assert result["streak_count"] == 0
+                assert result["has_streak"] is False
+
+    def test_query_uses_user_id_parameter(self):
+        with patch.object(data_fetcher, 'client', MagicMock()):
+            with patch.object(data_fetcher, '_query', return_value=[]) as mock_query:
+                get_user_streak("user1")
+
+                sql_query = mock_query.call_args[0][0]
+                job_config = mock_query.call_args[0][1]
+                params = job_config.query_parameters
+
+                assert "@user_id" in sql_query
+                assert "user1" not in sql_query
+                assert len(params) == 1
+                assert params[0].name == "user_id"
+                assert params[0].value == "user1"
 
 # ============================================================
 # TESTS — get_streak_badge_info
